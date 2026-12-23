@@ -272,47 +272,115 @@ if (canvas) {
   function drawBellowsNetwork(width, height, time = performance.now()) {
     const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
     const nodes = [
-      { x: width * 0.16, y: height * 0.52, label: 'B1', connected: true },
-      { x: width * 0.34, y: height * 0.38, label: 'B2', connected: score >= 2 },
-      { x: width * 0.50, y: height * 0.30, label: 'N1', connected: score >= 4 },
-      { x: width * 0.66, y: height * 0.38, label: 'B3', connected: score >= 6 },
-      { x: width * 0.84, y: height * 0.52, label: 'B4', connected: score >= 8 }
-    ];
+      { x: width * 0.16, y: height * 0.52, label: 'B1', threshold: 0 },
+      { x: width * 0.34, y: height * 0.38, label: 'B2', threshold: 2 },
+      { x: width * 0.50, y: height * 0.30, label: 'N1', threshold: 4 },
+      { x: width * 0.66, y: height * 0.38, label: 'B3', threshold: 6 },
+      { x: width * 0.84, y: height * 0.52, label: 'B4', threshold: 8 }
+    ].map((node) => {
+      const previousThreshold = Math.max(0, node.threshold - 2);
+      const charge = node.threshold === 0
+        ? 1
+        : Math.max(0, Math.min(1, (score - previousThreshold) / 2));
+
+      let state = 'dormant';
+      if (gameState === 'menu' || gameState === 'lose') {
+        state = 'dormant';
+      } else if (charge >= 1) {
+        state = temperature >= 25 && level >= 4 ? 'overload' : 'charged';
+      } else if (charge > 0) {
+        state = 'charging';
+      }
+
+      return { ...node, charge, state };
+    });
 
     context.save();
-    context.strokeStyle = '#75694f';
-    context.lineWidth = 4;
-    context.setLineDash([10, 7]);
 
     for (let i = 0; i < nodes.length - 1; i += 1) {
+      const sourceActive = nodes[i].state === 'charged' || nodes[i].state === 'overload';
+      const targetActive = nodes[i + 1].state === 'charged' || nodes[i + 1].state === 'overload';
+
       context.beginPath();
       context.moveTo(nodes[i].x, nodes[i].y);
       context.lineTo(nodes[i + 1].x, nodes[i + 1].y);
+      context.strokeStyle = sourceActive && targetActive ? '#e66a3c' : '#75694f';
+      context.lineWidth = sourceActive && targetActive ? 5 : 3;
+      context.setLineDash(sourceActive && targetActive ? [8, 5] : [10, 8]);
       context.stroke();
+
+      if (sourceActive && targetActive) {
+        const flowOffset = (time * 0.03) % 13;
+        context.save();
+        context.setLineDash([3, 10]);
+        context.lineDashOffset = -flowOffset;
+        context.strokeStyle = '#eccb67';
+        context.lineWidth = 2;
+        context.stroke();
+        context.restore();
+      }
     }
 
     context.setLineDash([]);
+
     nodes.forEach((node, index) => {
+      const radius = node.state === 'overload' ? 13 : node.state === 'charged' ? 11 : 8;
+      const palette = {
+        dormant: '#c9b98e',
+        charging: '#eccb67',
+        charged: index === 2 ? '#9ab6a4' : '#e66a3c',
+        overload: '#e66a3c'
+      };
+
       context.beginPath();
-      context.arc(node.x, node.y, node.connected ? 11 : 8, 0, Math.PI * 2);
-      context.fillStyle = node.connected ? (index === 2 ? '#eccb67' : '#e66a3c') : '#c9b98e';
+      context.arc(node.x, node.y, radius, 0, Math.PI * 2);
+      context.fillStyle = palette[node.state];
       context.fill();
-      context.strokeStyle = '#18322b';
-      context.lineWidth = 2;
+      context.strokeStyle = node.state === 'overload' ? '#18322b' : '#75694f';
+      context.lineWidth = node.state === 'overload' ? 4 : 2;
       context.stroke();
 
-      if (node.connected) {
+      if (node.state === 'charging') {
         context.beginPath();
-        context.arc(node.x, node.y, 14 + pulse * 5, 0, Math.PI * 2);
-        context.strokeStyle = 'rgba(230, 106, 60, 0.45)';
+        context.arc(node.x, node.y, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * node.charge);
+        context.strokeStyle = '#18322b';
+        context.lineWidth = 3;
+        context.stroke();
+
+        context.beginPath();
+        context.arc(node.x, node.y, 17, 0, Math.PI * 2);
+        context.setLineDash([3, 4]);
+        context.strokeStyle = '#75694f';
+        context.stroke();
+        context.setLineDash([]);
+      }
+
+      if (node.state === 'charged') {
+        context.beginPath();
+        context.arc(node.x, node.y, 15 + pulse * 3, 0, Math.PI * 2);
+        context.strokeStyle = 'rgba(230, 106, 60, 0.42)';
         context.lineWidth = 2;
         context.stroke();
+      }
+
+      if (node.state === 'overload') {
+        context.beginPath();
+        context.arc(node.x, node.y, 18 + pulse * 7, 0, Math.PI * 2);
+        context.strokeStyle = 'rgba(230, 106, 60, 0.65)';
+        context.lineWidth = 3;
+        context.setLineDash([4, 3]);
+        context.stroke();
+        context.setLineDash([]);
       }
 
       context.fillStyle = '#18322b';
       context.font = '800 9px Arial';
       context.textAlign = 'center';
-      context.fillText(node.label, node.x, node.y - 18);
+      context.fillText(node.label, node.x, node.y - 22);
+
+      context.font = '700 7px Arial';
+      context.fillStyle = node.state === 'dormant' ? '#75694f' : '#18322b';
+      context.fillText(node.state.toUpperCase(), node.x, node.y + 25);
     });
 
     context.restore();
