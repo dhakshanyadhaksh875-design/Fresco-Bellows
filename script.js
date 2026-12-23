@@ -44,6 +44,7 @@ if (canvas) {
   const bellowsButton = document.querySelector('#game-bellows');
   const moveRightButton = document.querySelector('#game-right');
   const repositionButton = document.querySelector('#game-reposition');
+  const soundButton = document.querySelector('#game-sound');
   const levelDisplay = document.querySelector('#game-level');
   const statusDisplay = document.querySelector('#game-status');
 
@@ -70,6 +71,9 @@ if (canvas) {
   let particles = [];
   let impactRipples = [];
   let basketPulse = 0;
+  let audioContext = null;
+  let soundEnabled = true;
+  let forgeSoundCooldown = 0;
 
   const guideSteps = [
     'Move with the mouse, drag, or left/right arrows. Use the on-screen controls too.',
@@ -116,6 +120,7 @@ if (canvas) {
       guideArea.hidden = true;
       guideControls.hidden = true;
       showResult('Restoration complete!', 'All eight fresco tiles are restored and the lime plaster is dry.', 'Restore again');
+      playWinSound();
     } else if (nextState === 'levelComplete') {
       guideArea.hidden = true;
       guideControls.hidden = true;
@@ -125,6 +130,7 @@ if (canvas) {
         'Begin Level 2',
         'Level 1 complete'
       );
+      playLevelCompleteSound();
     } else if (nextState === 'lose') {
       guideArea.hidden = true;
       guideControls.hidden = true;
@@ -140,6 +146,7 @@ if (canvas) {
         'Try again',
         'The bells have rung.'
       );
+      playFailureSound();
     }
 
     canvas.setAttribute('aria-label', `Game state: ${nextState}`);
@@ -203,6 +210,7 @@ if (canvas) {
     particles = [];
     impactRipples = [];
     basketPulse = 0;
+    forgeSoundCooldown = 0;
   }
 
   function finishGame(nextState, failureReason) {
@@ -218,6 +226,7 @@ if (canvas) {
     loop.spawnedAt = 0;
     animationFrame = requestAnimationFrame(loop);
     canvas.focus({ preventScroll: true });
+    playUiSound();
   }
 
   function addPiece() {
@@ -268,6 +277,12 @@ if (canvas) {
 
     temperature = Math.round(temperature);
     temperatureDisplay.textContent = `${temperature}°C`;
+
+    forgeSoundCooldown -= delta;
+    if (activeHearthCount > 0 && forgeSoundCooldown <= 0) {
+      playForgeSound(temperature);
+      forgeSoundCooldown = 1.8;
+    }
 
     return activeHearthCount;
   }
@@ -335,6 +350,104 @@ if (canvas) {
     if (gameState !== 'playing') return;
     targetCompression = Math.min(1, targetCompression + 0.28);
     airflowPhase += 0.4;
+    playBellowsSound();
+  }
+
+  function getAudioContext() {
+    if (!soundEnabled) return null;
+    if (!audioContext) {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        console.warn('Web Audio is not supported by this browser.');
+        return null;
+      }
+      audioContext = new AudioContextConstructor();
+    }
+    if (audioContext.state === 'suspended') {
+      audioContext.resume().catch((error) => console.warn('Unable to resume game audio.', error));
+    }
+    return audioContext;
+  }
+
+  function playTone(frequency, duration, type, volume, endFrequency) {
+    const audio = getAudioContext();
+    if (!audio) return;
+
+    const start = audio.currentTime;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    if (endFrequency) oscillator.frequency.exponentialRampToValueAtTime(endFrequency, start + duration);
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
+  function playNoise(duration, volume) {
+    const audio = getAudioContext();
+    if (!audio) return;
+
+    const frameCount = Math.max(1, Math.floor(audio.sampleRate * duration));
+    const buffer = audio.createBuffer(1, frameCount, audio.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < frameCount; index += 1) {
+      samples[index] = Math.random() * 2 - 1;
+    }
+
+    const source = audio.createBufferSource();
+    const gain = audio.createGain();
+    source.buffer = buffer;
+    gain.gain.setValueAtTime(volume, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+    source.connect(gain);
+    gain.connect(audio.destination);
+    source.start();
+  }
+
+  function playBellowsSound() {
+    playTone(115, 0.32, 'sawtooth', 0.07, 48);
+    playNoise(0.22, 0.025);
+  }
+
+  function playForgeSound(heat) {
+    const pitch = 90 + Math.min(1, heat / 980) * 55;
+    playTone(pitch, 0.16, 'triangle', 0.035, pitch * 0.72);
+    playNoise(0.09, 0.018);
+  }
+
+  function playCollisionSound() {
+    playTone(180, 0.09, 'square', 0.035, 90);
+    playNoise(0.06, 0.018);
+  }
+
+  function playCatchSound() {
+    playTone(420, 0.12, 'sine', 0.045, 620);
+    window.setTimeout(() => playTone(620, 0.14, 'sine', 0.04, 760), 70);
+  }
+
+  function playUiSound() {
+    playTone(360, 0.08, 'sine', 0.025, 420);
+  }
+
+  function playWinSound() {
+    [440, 554, 659, 880].forEach((frequency, index) => {
+      window.setTimeout(() => playTone(frequency, 0.24, 'sine', 0.055), index * 110);
+    });
+  }
+
+  function playLevelCompleteSound() {
+    [440, 554, 659].forEach((frequency, index) => {
+      window.setTimeout(() => playTone(frequency, 0.2, 'sine', 0.05), index * 125);
+    });
+  }
+
+  function playFailureSound() {
+    playTone(220, 0.42, 'sawtooth', 0.05, 75);
+    playNoise(0.22, 0.025);
   }
 
   function emitParticles(x, y, color, count, speed) {
@@ -444,6 +557,7 @@ if (canvas) {
         }
 
         piece.railHit = rail.id;
+        playCollisionSound();
         emitParticles(collision.closestX, collision.closestY, '#eccb67', 7, 72);
         addImpactRipple(collision.closestX, collision.closestY, '#e66a3c');
         targetCompression = Math.min(1, targetCompression + 0.08);
@@ -471,6 +585,7 @@ if (canvas) {
         piece.caught = true;
         score += 1;
         scoreDisplay.textContent = String(score);
+        playCatchSound();
         emitParticles(piece.x, piece.y, piece.color, 12, 92);
         addImpactRipple(basket.x + basket.width / 2, basket.y, '#eccb67');
         basketPulse = 1;
@@ -1060,6 +1175,7 @@ if (canvas) {
     repositionTargetX = null;
     const width = canvas.getBoundingClientRect().width;
     basket.x = Math.max(0, Math.min(width - basket.width, basket.x + distance));
+    playUiSound();
   }
 
   function repositionBasket() {
@@ -1068,6 +1184,7 @@ if (canvas) {
     const nodes = getNodeModels(bounds.width, bounds.height);
     const targetNode = nodes[Math.min(nodes.length - 1, score + 1)];
     repositionTargetX = Math.max(0, Math.min(bounds.width - basket.width, targetNode.x - basket.width / 2));
+    playUiSound();
   }
 
   canvas.addEventListener('pointermove', (event) => {
@@ -1133,22 +1250,32 @@ if (canvas) {
     const isOpen = guidePanel.hidden;
     guidePanel.hidden = !isOpen;
     guideToggle.setAttribute('aria-expanded', String(isOpen));
+    playUiSound();
   });
 
   guidePrevious.addEventListener('click', () => {
     guideStep = Math.max(0, guideStep - 1);
     updateInstructionStep();
+    playUiSound();
   });
 
   guideNext.addEventListener('click', () => {
     guideStep = Math.min(guideSteps.length - 1, guideStep + 1);
     updateInstructionStep();
+    playUiSound();
   });
 
   moveLeftButton.addEventListener('click', () => moveBasketBy(-24));
   moveRightButton.addEventListener('click', () => moveBasketBy(24));
   bellowsButton.addEventListener('click', applyBellowsPressure);
   repositionButton.addEventListener('click', repositionBasket);
+
+  soundButton.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    soundButton.textContent = soundEnabled ? 'Sound On' : 'Sound Off';
+    soundButton.setAttribute('aria-pressed', String(soundEnabled));
+    if (soundEnabled) playUiSound();
+  });
 
   gameButton.addEventListener('click', () => {
     if (gameState === 'menu' || gameState === 'win' || gameState === 'lose' || gameState === 'levelComplete') {
