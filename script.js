@@ -105,6 +105,15 @@ if (canvas) {
       guideArea.hidden = true;
       guideControls.hidden = true;
       showResult('Restoration complete!', 'All eight fresco tiles are restored and the lime plaster is dry.', 'Restore again');
+    } else if (nextState === 'levelComplete') {
+      guideArea.hidden = true;
+      guideControls.hidden = true;
+      showResult(
+        'Level 1 complete',
+        'The lime plaster is dry. Continue to the warmer, faster Level 2 puzzle.',
+        'Begin Level 2',
+        'Level 1 complete'
+      );
     } else if (nextState === 'lose') {
       guideArea.hidden = true;
       guideControls.hidden = true;
@@ -128,6 +137,7 @@ if (canvas) {
       menu: 'Ready',
       playing: 'Restoring',
       win: 'Complete',
+      levelComplete: 'Level 1 complete',
       lose: 'Failed'
     };
     statusDisplay.textContent = statusLabels[nextState] || nextState;
@@ -141,7 +151,7 @@ if (canvas) {
     gameButton.textContent = buttonText;
   }
 
-  function startGame() {
+  function startGame(nextLevel = 1) {
     score = 0;
     timeLeft = 30;
     pieces = [];
@@ -152,10 +162,10 @@ if (canvas) {
     hearthTemperatures = [18, 18, 18];
     limePlasterDryness = 0;
     coolingFailureTimer = 0;
-    level = 1;
+    level = nextLevel;
     temperatureDisplay.textContent = '18°C';
     plasterDisplay.textContent = '0%';
-    levelDisplay.textContent = '1';
+    levelDisplay.textContent = String(level);
     guideStep = 0;
     guidePanel.hidden = true;
     guideToggle.setAttribute('aria-expanded', 'false');
@@ -184,6 +194,13 @@ if (canvas) {
     clearInterval(timerId);
     cancelAnimationFrame(animationFrame);
     setState(nextState, failureReason);
+  }
+
+  function beginGame(nextLevel = 1) {
+    startGame(nextLevel);
+    cancelAnimationFrame(animationFrame);
+    loop.spawnedAt = 0;
+    animationFrame = requestAnimationFrame(loop);
   }
 
   function addPiece() {
@@ -246,7 +263,9 @@ if (canvas) {
     limePlasterDryness = Math.min(100, limePlasterDryness + dryingRate * delta);
     plasterDisplay.textContent = `${Math.round(limePlasterDryness)}%`;
 
-    if (limePlasterDryness >= 100) finishGame('win');
+    if (limePlasterDryness >= 100) {
+      finishGame(level === 1 ? 'levelComplete' : 'win');
+    }
   }
 
   function getBeginnerGuide() {
@@ -374,8 +393,6 @@ if (canvas) {
         piece.caught = true;
         score += 1;
         scoreDisplay.textContent = String(score);
-        level = Math.min(4, 1 + Math.floor(score / 2));
-        levelDisplay.textContent = String(level);
         targetCompression = Math.min(1, targetCompression + 0.16);
         airflowPhase += 0.35;
       }
@@ -923,7 +940,9 @@ if (canvas) {
 
   window.addEventListener('keydown', (event) => {
     if (gameState !== 'playing') {
-      if (event.key === 'Enter' || event.key === ' ') startGame();
+      if (event.key === 'Enter' || event.key === ' ') {
+        beginGame(gameState === 'levelComplete' ? 2 : 1);
+      }
       return;
     }
 
@@ -956,11 +975,8 @@ if (canvas) {
   bellowsButton.addEventListener('click', applyBellowsPressure);
 
   gameButton.addEventListener('click', () => {
-    if (gameState === 'menu' || gameState === 'win' || gameState === 'lose') {
-      startGame();
-      cancelAnimationFrame(animationFrame);
-      loop.spawnedAt = 0;
-      animationFrame = requestAnimationFrame(loop);
+    if (gameState === 'menu' || gameState === 'win' || gameState === 'lose' || gameState === 'levelComplete') {
+      beginGame(gameState === 'levelComplete' ? 2 : 1);
     }
   });
 
