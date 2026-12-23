@@ -29,11 +29,16 @@ if (canvas) {
   const gameButton = document.querySelector('#game-button');
   const scoreDisplay = document.querySelector('#game-score');
   const timeDisplay = document.querySelector('#game-time');
+  const temperatureDisplay = document.querySelector('#game-temperature');
+  const levelDisplay = document.querySelector('#game-level');
+  const statusDisplay = document.querySelector('#game-status');
 
   const colors = ['#e66a3c', '#eccb67', '#9ab6a4'];
   let gameState = 'menu';
   let score = 0;
   let timeLeft = 30;
+  let temperature = 18;
+  let level = 1;
   let pieces = [];
   let lastTime = 0;
   let timerId;
@@ -71,6 +76,14 @@ if (canvas) {
     }
 
     canvas.setAttribute('aria-label', `Game state: ${nextState}`);
+
+    const statusLabels = {
+      menu: 'Ready',
+      playing: 'Restoring',
+      win: 'Complete',
+      lose: 'Closed'
+    };
+    statusDisplay.textContent = statusLabels[nextState] || nextState;
   }
 
   function showResult(kicker, message, buttonText) {
@@ -87,12 +100,18 @@ if (canvas) {
     pieces = [];
     scoreDisplay.textContent = '0';
     timeDisplay.textContent = '30';
+    temperature = 18;
+    level = 1;
+    temperatureDisplay.textContent = '18°C';
+    levelDisplay.textContent = '1';
     setState('playing');
 
     clearInterval(timerId);
     timerId = window.setInterval(() => {
       timeLeft -= 1;
       timeDisplay.textContent = String(timeLeft);
+      temperature = Math.min(26, 18 + (30 - timeLeft));
+      temperatureDisplay.textContent = `${temperature}°C`;
       if (timeLeft <= 0) finishGame('lose');
     }, 1000);
 
@@ -133,6 +152,8 @@ if (canvas) {
         piece.caught = true;
         score += 1;
         scoreDisplay.textContent = String(score);
+        level = Math.min(4, 1 + Math.floor(score / 2));
+        levelDisplay.textContent = String(level);
         if (score >= 8) finishGame('win');
       }
     });
