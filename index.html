@@ -45,7 +45,23 @@
             <span>Level <strong id="game-level">1</strong></span>
             <span>Status <strong id="game-status">Ready</strong></span>
           </div>
-          <p class="game-guide" id="game-guide" aria-live="polite" hidden></p>
+          <div class="game-guide-area" id="game-guide-area" hidden>
+            <p class="game-guide" id="game-guide" aria-live="polite"></p>
+            <button class="guide-toggle" id="game-guide-toggle" type="button" aria-expanded="false" aria-controls="game-guide-panel">Instructions</button>
+            <div class="guide-panel" id="game-guide-panel" hidden>
+              <p id="game-guide-step"></p>
+              <div class="guide-panel-actions">
+                <button id="game-guide-previous" type="button">Previous</button>
+                <span id="game-guide-counter" aria-live="polite"></span>
+                <button id="game-guide-next" type="button">Next</button>
+              </div>
+            </div>
+          </div>
+          <div class="game-controls" id="game-controls" aria-label="Game controls" hidden>
+            <button id="game-left" type="button" aria-label="Move cart left" aria-keyshortcuts="ArrowLeft">Left</button>
+            <button id="game-bellows" type="button" aria-label="Pump bellows" aria-keyshortcuts="Space">Bellows</button>
+            <button id="game-right" type="button" aria-label="Move cart right" aria-keyshortcuts="ArrowRight">Right</button>
+          </div>
           <div class="game-state" id="game-state" role="dialog" aria-labelledby="game-title">
             <p class="eyebrow" id="game-kicker">Dome Restoration</p>
             <h2 id="game-title">The scaffold awaits.</h2>
@@ -109,6 +125,6 @@
     </div>
   </footer>
 
-  <script src="script.js?v=9"></script>
+  <script src="script.js?v=10"></script>
 </body>
 </html>

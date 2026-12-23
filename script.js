@@ -31,7 +31,18 @@ if (canvas) {
   const timeDisplay = document.querySelector('#game-time');
   const temperatureDisplay = document.querySelector('#game-temperature');
   const plasterDisplay = document.querySelector('#game-plaster');
+  const guideArea = document.querySelector('#game-guide-area');
   const guideDisplay = document.querySelector('#game-guide');
+  const guideToggle = document.querySelector('#game-guide-toggle');
+  const guidePanel = document.querySelector('#game-guide-panel');
+  const guideStepText = document.querySelector('#game-guide-step');
+  const guideStepCounter = document.querySelector('#game-guide-counter');
+  const guidePrevious = document.querySelector('#game-guide-previous');
+  const guideNext = document.querySelector('#game-guide-next');
+  const guideControls = document.querySelector('#game-controls');
+  const moveLeftButton = document.querySelector('#game-left');
+  const bellowsButton = document.querySelector('#game-bellows');
+  const moveRightButton = document.querySelector('#game-right');
   const levelDisplay = document.querySelector('#game-level');
   const statusDisplay = document.querySelector('#game-status');
 
@@ -53,6 +64,14 @@ if (canvas) {
   let compression = 0;
   let targetCompression = 0;
   let airflowPhase = 0;
+  let guideStep = 0;
+
+  const guideSteps = [
+    'Move the cart with the left and right arrows, or use the on-screen controls.',
+    'Catch fresco tiles in the cart. Each tile charges the next rail and hearth.',
+    'Press Bellows or Space to raise pressure and heat the active hearth.',
+    'After eight tiles, keep the forge above 45°C until the plaster reaches 100%.'
+  ];
 
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
@@ -71,6 +90,8 @@ if (canvas) {
     gameState = nextState;
 
     if (nextState === 'menu') {
+      guideArea.hidden = true;
+      guideControls.hidden = true;
       statePanel.hidden = false;
       gameKicker.textContent = 'Dome Restoration';
       gameTitle.textContent = 'The scaffold awaits.';
@@ -78,12 +99,15 @@ if (canvas) {
       gameButton.textContent = 'Begin restoration';
     } else if (nextState === 'playing') {
       statePanel.hidden = true;
-      guideDisplay.hidden = false;
+      guideArea.hidden = false;
+      guideControls.hidden = false;
     } else if (nextState === 'win') {
-      guideDisplay.hidden = true;
+      guideArea.hidden = true;
+      guideControls.hidden = true;
       showResult('Restoration complete!', 'All eight fresco tiles are restored and the lime plaster is dry.', 'Restore again');
     } else if (nextState === 'lose') {
-      guideDisplay.hidden = true;
+      guideArea.hidden = true;
+      guideControls.hidden = true;
       const failureMessages = {
         overheating: 'The forge reached 980°C. Lower the bellows pressure before the hearth overheats.',
         cooling: 'The lime plaster cooled below 45°C for too long. Keep the hearth hot while it dries.',
@@ -132,6 +156,10 @@ if (canvas) {
     temperatureDisplay.textContent = '18°C';
     plasterDisplay.textContent = '0%';
     levelDisplay.textContent = '1';
+    guideStep = 0;
+    guidePanel.hidden = true;
+    guideToggle.setAttribute('aria-expanded', 'false');
+    updateInstructionStep();
     updateGuide();
     setState('playing');
 
@@ -246,6 +274,19 @@ if (canvas) {
     const message = getBeginnerGuide();
     guideDisplay.textContent = message;
     canvas.setAttribute('aria-label', `Renaissance dome restoration puzzle. ${message}`);
+  }
+
+  function updateInstructionStep() {
+    guideStepText.textContent = guideSteps[guideStep];
+    guideStepCounter.textContent = `${guideStep + 1} / ${guideSteps.length}`;
+    guidePrevious.disabled = guideStep === 0;
+    guideNext.disabled = guideStep === guideSteps.length - 1;
+  }
+
+  function applyBellowsPressure() {
+    if (gameState !== 'playing') return;
+    targetCompression = Math.min(1, targetCompression + 0.28);
+    airflowPhase += 0.4;
   }
 
   function checkFailureConditions(delta) {
@@ -867,6 +908,12 @@ if (canvas) {
     basket.x = Math.max(0, Math.min(bounds.width - basket.width, basket.x));
   }
 
+  function moveBasketBy(distance) {
+    if (gameState !== 'playing') return;
+    const width = canvas.getBoundingClientRect().width;
+    basket.x = Math.max(0, Math.min(width - basket.width, basket.x + distance));
+  }
+
   canvas.addEventListener('pointermove', (event) => {
     if (gameState === 'playing') moveBasket(event.clientX);
   });
@@ -880,10 +927,33 @@ if (canvas) {
       return;
     }
 
-    const width = canvas.getBoundingClientRect().width;
-    if (event.key === 'ArrowLeft') basket.x = Math.max(0, basket.x - 24);
-    if (event.key === 'ArrowRight') basket.x = Math.min(width - basket.width, basket.x + 24);
+    if (event.key === 'ArrowLeft') moveBasketBy(-24);
+    if (event.key === 'ArrowRight') moveBasketBy(24);
+    if (event.key === ' ' && !event.target.closest('button')) {
+      event.preventDefault();
+      applyBellowsPressure();
+    }
   });
+
+  guideToggle.addEventListener('click', () => {
+    const isOpen = guidePanel.hidden;
+    guidePanel.hidden = !isOpen;
+    guideToggle.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  guidePrevious.addEventListener('click', () => {
+    guideStep = Math.max(0, guideStep - 1);
+    updateInstructionStep();
+  });
+
+  guideNext.addEventListener('click', () => {
+    guideStep = Math.min(guideSteps.length - 1, guideStep + 1);
+    updateInstructionStep();
+  });
+
+  moveLeftButton.addEventListener('click', () => moveBasketBy(-24));
+  moveRightButton.addEventListener('click', () => moveBasketBy(24));
+  bellowsButton.addEventListener('click', applyBellowsPressure);
 
   gameButton.addEventListener('click', () => {
     if (gameState === 'menu' || gameState === 'win' || gameState === 'lose') {
