@@ -268,14 +268,14 @@ if (canvas) {
     }
   }
 
-  function getBeginnerGuide() {
+  function getPuzzleGuide() {
     if (score >= 8) {
       return limePlasterDryness >= 100
         ? 'Restoration complete.'
         : `Keep the forge above 45°C. Plaster drying: ${Math.round(limePlasterDryness)}%.`;
     }
 
-    const guides = [
+    const beginnerGuides = [
       'Catch a tile. Follow the yellow guide rail from B1 to B2.',
       'Catch another tile to charge B2 and light H1.',
       'B2 is charged. Follow the yellow guide rail to N1.',
@@ -286,11 +286,22 @@ if (canvas) {
       'Catch the final tile to charge B4.'
     ];
 
-    return guides[score];
+    const advancedGuides = [
+      'Catch tile 1. Follow the yellow rail from B1 to B2.',
+      'B2 is charged. Follow the yellow rail from B2 to N1.',
+      'N1 is charged. Follow the yellow rail from N1 to B3.',
+      'B3 is charged. Follow the yellow rail from B3 to N2.',
+      'N2 is charged. Follow the yellow rail from N2 to B4.',
+      'B4 is charged. Follow the yellow rail from B4 to N3.',
+      'N3 is charged. Follow the yellow rail from N3 to B5.',
+      'B5 is charged. Catch the final tile to complete the route.'
+    ];
+
+    return (level === 2 ? advancedGuides : beginnerGuides)[score];
   }
 
   function updateGuide() {
-    const message = getBeginnerGuide();
+    const message = getPuzzleGuide();
     guideDisplay.textContent = message;
     canvas.setAttribute('aria-label', `Renaissance dome restoration puzzle. ${message}`);
   }
@@ -587,7 +598,11 @@ if (canvas) {
 
     context.save();
 
-    const guideRailIndex = score < 8 ? Math.floor(score / 2) : -1;
+    const guideRailIndex = score < 8
+      ? level === 2
+        ? Math.min(nodes.length - 2, score)
+        : Math.floor(score / 2)
+      : -1;
 
     for (let i = 0; i < nodes.length - 1; i += 1) {
       const mayShareRail = nodesMayShareRail(nodes[i], nodes[i + 1]);
@@ -843,17 +858,30 @@ if (canvas) {
   }
 
   function getNodeModels(width, height) {
-    return [
+    const beginnerNodes = [
       { x: width * 0.16, y: height * 0.52, label: 'B1', threshold: 0 },
       { x: width * 0.34, y: height * 0.38, label: 'B2', threshold: 2 },
       { x: width * 0.50, y: height * 0.30, label: 'N1', threshold: 4 },
       { x: width * 0.66, y: height * 0.38, label: 'B3', threshold: 6 },
       { x: width * 0.84, y: height * 0.52, label: 'B4', threshold: 8 }
-    ].map((node) => {
-      const previousThreshold = Math.max(0, node.threshold - 2);
+    ];
+    const advancedNodes = [
+      { x: width * 0.12, y: height * 0.52, label: 'B1', threshold: 0 },
+      { x: width * 0.24, y: height * 0.36, label: 'B2', threshold: 1 },
+      { x: width * 0.36, y: height * 0.52, label: 'N1', threshold: 2 },
+      { x: width * 0.48, y: height * 0.36, label: 'B3', threshold: 3 },
+      { x: width * 0.60, y: height * 0.52, label: 'N2', threshold: 4 },
+      { x: width * 0.72, y: height * 0.36, label: 'B4', threshold: 5 },
+      { x: width * 0.84, y: height * 0.52, label: 'N3', threshold: 6 },
+      { x: width * 0.92, y: height * 0.36, label: 'B5', threshold: 7 }
+    ];
+
+    return (level === 2 ? advancedNodes : beginnerNodes).map((node) => {
+      const chargeSpan = level === 2 ? 1 : 2;
+      const previousThreshold = Math.max(0, node.threshold - chargeSpan);
       const charge = node.threshold === 0
         ? 1
-        : Math.max(0, Math.min(1, (score - previousThreshold) / 2));
+        : Math.max(0, Math.min(1, (score - previousThreshold) / chargeSpan));
 
       let state = 'dormant';
       if (gameState === 'menu' || gameState === 'lose') {
