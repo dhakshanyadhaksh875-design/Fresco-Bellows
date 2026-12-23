@@ -344,45 +344,25 @@ if (canvas) {
 
   function drawBellowsNetwork(width, height, time = performance.now()) {
     const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
-    const nodes = [
-      { x: width * 0.16, y: height * 0.52, label: 'B1', threshold: 0 },
-      { x: width * 0.34, y: height * 0.38, label: 'B2', threshold: 2 },
-      { x: width * 0.50, y: height * 0.30, label: 'N1', threshold: 4 },
-      { x: width * 0.66, y: height * 0.38, label: 'B3', threshold: 6 },
-      { x: width * 0.84, y: height * 0.52, label: 'B4', threshold: 8 }
-    ].map((node) => {
-      const previousThreshold = Math.max(0, node.threshold - 2);
-      const charge = node.threshold === 0
-        ? 1
-        : Math.max(0, Math.min(1, (score - previousThreshold) / 2));
-
-      let state = 'dormant';
-      if (gameState === 'menu' || gameState === 'lose') {
-        state = 'dormant';
-      } else if (charge >= 1) {
-        state = temperature >= 25 && level >= 4 ? 'overload' : 'charged';
-      } else if (charge > 0) {
-        state = 'charging';
-      }
-
-      return { ...node, charge, state };
-    });
+    const nodes = getNodeModels(width, height);
 
     context.save();
 
     for (let i = 0; i < nodes.length - 1; i += 1) {
+      const mayShareRail = nodesMayShareRail(nodes[i], nodes[i + 1]);
       const sourceActive = nodes[i].state === 'charged' || nodes[i].state === 'overload';
       const targetActive = nodes[i + 1].state === 'charged' || nodes[i + 1].state === 'overload';
+      const railActive = mayShareRail && sourceActive && targetActive;
 
       context.beginPath();
       context.moveTo(nodes[i].x, nodes[i].y);
       context.lineTo(nodes[i + 1].x, nodes[i + 1].y);
-      context.strokeStyle = sourceActive && targetActive ? '#e66a3c' : '#75694f';
-      context.lineWidth = sourceActive && targetActive ? 5 : 3;
-      context.setLineDash(sourceActive && targetActive ? [8, 5] : [10, 8]);
+      context.strokeStyle = railActive ? '#e66a3c' : '#75694f';
+      context.lineWidth = railActive ? 5 : 3;
+      context.setLineDash(railActive ? [8, 5] : [10, 8]);
       context.stroke();
 
-      if (sourceActive && targetActive) {
+      if (railActive) {
         const flowOffset = (time * 0.03) % 13;
         context.save();
         context.setLineDash([3, 10]);
@@ -496,20 +476,46 @@ if (canvas) {
   }
 
   function getRailSegments(width, height) {
-    const points = [
-      { x: width * 0.16, y: height * 0.52, threshold: 0 },
-      { x: width * 0.34, y: height * 0.38, threshold: 2 },
-      { x: width * 0.50, y: height * 0.30, threshold: 4 },
-      { x: width * 0.66, y: height * 0.38, threshold: 6 },
-      { x: width * 0.84, y: height * 0.52, threshold: 8 }
-    ];
+    const nodes = getNodeModels(width, height);
 
-    return points.slice(0, -1).map((point, index) => ({
+    return nodes.slice(0, -1).map((node, index) => ({
       id: `rail-${index}`,
-      a: point,
-      b: points[index + 1],
-      active: score >= points[index + 1].threshold
+      a: node,
+      b: nodes[index + 1],
+      active: nodesMayShareRail(node, nodes[index + 1])
+        && node.state !== 'dormant'
+        && nodes[index + 1].state !== 'dormant'
     }));
+  }
+
+  function getNodeModels(width, height) {
+    return [
+      { x: width * 0.16, y: height * 0.52, label: 'B1', threshold: 0 },
+      { x: width * 0.34, y: height * 0.38, label: 'B2', threshold: 2 },
+      { x: width * 0.50, y: height * 0.30, label: 'N1', threshold: 4 },
+      { x: width * 0.66, y: height * 0.38, label: 'B3', threshold: 6 },
+      { x: width * 0.84, y: height * 0.52, label: 'B4', threshold: 8 }
+    ].map((node) => {
+      const previousThreshold = Math.max(0, node.threshold - 2);
+      const charge = node.threshold === 0
+        ? 1
+        : Math.max(0, Math.min(1, (score - previousThreshold) / 2));
+
+      let state = 'dormant';
+      if (gameState === 'menu' || gameState === 'lose') {
+        state = 'dormant';
+      } else if (charge >= 1) {
+        state = temperature >= 25 && level >= 4 ? 'overload' : 'charged';
+      } else if (charge > 0) {
+        state = 'charging';
+      }
+
+      return { ...node, charge, state };
+    });
+  }
+
+  function nodesMayShareRail(source, target) {
+    return source.state !== target.state;
   }
 
   function getSegmentCollision(piece, segment, railWidth) {
