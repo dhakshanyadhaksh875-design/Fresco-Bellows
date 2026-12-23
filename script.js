@@ -44,6 +44,9 @@ if (canvas) {
   let timerId;
   let animationFrame;
   let basket = { x: 0, y: 0, width: 92, height: 18 };
+  let compression = 0;
+  let targetCompression = 0;
+  let airflowPhase = 0;
 
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
@@ -116,6 +119,10 @@ if (canvas) {
     }, 1000);
 
     lastTime = performance.now();
+
+    compression = 0;
+    targetCompression = 0;
+    airflowPhase = 0;
   }
 
   function finishGame(nextState) {
@@ -144,10 +151,16 @@ if (canvas) {
     const width = canvas.getBoundingClientRect().width;
     const rails = getRailSegments(width, height);
 
+    compression += (targetCompression - compression) * Math.min(1, delta * 4);
+    targetCompression *= Math.max(0, 1 - delta * 0.42);
+    airflowPhase += delta * (1.8 + level * 0.35);
+    const airflow = compression * Math.sin(airflowPhase) * 18;
+
     pieces.forEach((piece) => {
       piece.vy += 22 * delta;
       piece.x += piece.vx * delta;
       piece.y += piece.vy * delta;
+      piece.vx += airflow * delta;
 
       rails.forEach((rail) => {
         if (!rail.active || piece.railHit === rail.id) return;
@@ -168,6 +181,8 @@ if (canvas) {
         }
 
         piece.railHit = rail.id;
+        targetCompression = Math.min(1, targetCompression + 0.08);
+        airflowPhase += 0.18;
       });
 
       if (piece.x < piece.radius) {
@@ -194,6 +209,8 @@ if (canvas) {
         level = Math.min(4, 1 + Math.floor(score / 2));
         levelDisplay.textContent = String(level);
         if (score >= 8) finishGame('win');
+        targetCompression = Math.min(1, targetCompression + 0.16);
+        airflowPhase += 0.35;
       }
     });
 
@@ -446,7 +463,8 @@ if (canvas) {
     bellows.forEach((bellowsNode) => {
       context.save();
       context.translate(bellowsNode.x, bellowsNode.y);
-      context.scale(bellowsNode.flip, 1);
+      const bellowsCompression = 1 - compression * 0.42;
+      context.scale(bellowsNode.flip * bellowsCompression, 1 + compression * 0.12);
       context.fillStyle = '#18322b';
       context.beginPath();
       context.moveTo(-20, -8);
