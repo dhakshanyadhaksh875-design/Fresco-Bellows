@@ -143,7 +143,7 @@ if (canvas) {
       guideArea.hidden = true;
       guideControls.hidden = true;
       const failureMessages = {
-        overheating: 'The forge reached 980°C. Lower the bellows pressure before the hearth overheats.',
+        overheating: 'The forge reached 975°C. Lower the bellows pressure before the hearth overheats.',
         cooling: 'The lime plaster cooled below 45°C for too long. Keep the hearth hot while it dries.',
         drying: 'The workshop closed before the lime plaster finished drying.',
         timer: `You restored ${score} of 8 fresco tiles before the workshop closed.`
@@ -255,15 +255,16 @@ if (canvas) {
     const hearthTargets = [360, 680, 960];
     const levelHeat = level * 12;
     const pressure = compression;
-    const pressureMultiplier = 1 + pressure * 0.42;
-    const pressureBoost = pressure * 180;
+    const hasPressure = pressure > 0.08;
+    const heatMultiplier = 0.24 + pressure * 0.42;
+    const pressureBoost = pressure * 360;
     const thresholds = [2, 4, 6];
     let activeHearthCount = 0;
 
     hearthTemperatures = hearthTemperatures.map((currentTemperature, index) => {
       const active = score >= thresholds[index];
-      const targetTemperature = active
-        ? 18 + hearthTargets[index] * pressureMultiplier + pressureBoost + levelHeat
+      const targetTemperature = active && hasPressure
+        ? 18 + hearthTargets[index] * heatMultiplier + pressureBoost + levelHeat
         : 18;
       const responseRate = active ? 0.48 + pressure * 0.3 : 1.8;
 
@@ -279,8 +280,12 @@ if (canvas) {
       : 18;
     forgeTargetTemperature = Math.min(980, forgeTargetTemperature);
 
-    const coolingRate = activeHearthCount === 0 ? 1.8 : 0.32;
-    const responseRate = activeHearthCount === 0 ? coolingRate : 0.48 + pressure * 0.3;
+    const coolingRate = activeHearthCount === 0 ? 1.8 : pressure > 0.08 ? 0.32 : 20;
+    const responseRate = activeHearthCount === 0
+      ? coolingRate
+      : pressure > 0.08
+        ? 2.0 + pressure * 0.8
+        : coolingRate;
     temperature += (forgeTargetTemperature - temperature) * Math.min(1, delta * responseRate);
 
     temperature = Math.round(temperature);
@@ -497,14 +502,19 @@ if (canvas) {
   }
 
   function checkFailureConditions(delta) {
-    if (temperature >= 980) {
+    if (score >= 8 && compression <= 0.08) {
+      temperature = Math.round(Math.max(18, temperature - delta * 180));
+      temperatureDisplay.textContent = `${temperature}°C`;
+    }
+
+    if (temperature >= 975) {
       finishGame('lose', 'overheating');
       return true;
     }
 
     if (score >= 8 && temperature < 45) {
       coolingFailureTimer += delta;
-      if (coolingFailureTimer >= 3) {
+      if (coolingFailureTimer >= 1.5) {
         finishGame('lose', 'cooling');
         return true;
       }
@@ -541,6 +551,7 @@ if (canvas) {
     }
 
     pieces.forEach((piece) => {
+      if (score >= 8) return;
       piece.vy += 22 * delta;
       piece.x += piece.vx * delta;
       piece.y += piece.vy * delta;
@@ -591,18 +602,26 @@ if (canvas) {
         piece.x <= basket.x + basket.width + piece.radius
       ) {
         piece.caught = true;
-        score += 1;
-        scoreDisplay.textContent = String(score);
-        playCatchSound();
-        emitParticles(piece.x, piece.y, piece.color, 12, 92);
-        addImpactRipple(basket.x + basket.width / 2, basket.y, '#eccb67');
-        basketPulse = 1;
-        targetCompression = Math.min(1, targetCompression + 0.16);
-        airflowPhase += 0.35;
+        if (score < 8) {
+          score += 1;
+          scoreDisplay.textContent = String(score);
+          playCatchSound();
+          emitParticles(piece.x, piece.y, piece.color, 12, 92);
+          addImpactRipple(basket.x + basket.width / 2, basket.y, '#eccb67');
+          basketPulse = 1;
+          targetCompression = Math.min(1, targetCompression + 0.16);
+          airflowPhase += 0.35;
+          if (score === 8) {
+            compression = 0;
+            targetCompression = 0;
+          }
+        }
       }
     });
 
-    pieces = pieces.filter((piece) => !piece.caught && piece.y - piece.radius < height + 20);
+    pieces = score >= 8
+      ? []
+      : pieces.filter((piece) => !piece.caught && piece.y - piece.radius < height + 20);
   }
 
   function draw() {
@@ -1158,7 +1177,7 @@ if (canvas) {
     const delta = Math.min((time - lastTime) / 1000, 0.05);
     lastTime = time;
 
-    if (!loop.spawnedAt || time - loop.spawnedAt > 700) {
+    if (score < 8 && (!loop.spawnedAt || time - loop.spawnedAt > 700)) {
       addPiece();
       loop.spawnedAt = time;
     }
