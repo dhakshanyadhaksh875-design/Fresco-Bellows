@@ -265,6 +265,93 @@ if (canvas) {
     context.arc(basket.x + 18, basket.y + basket.height + 8, 8, 0, Math.PI * 2);
     context.arc(basket.x + basket.width - 18, basket.y + basket.height + 8, 8, 0, Math.PI * 2);
     context.fill();
+
+    drawBellowsNetwork(width, height);
+  }
+
+  function drawBellowsNetwork(width, height, time = performance.now()) {
+    const pulse = 0.5 + Math.sin(time * 0.004) * 0.5;
+    const nodes = [
+      { x: width * 0.16, y: height * 0.52, label: 'B1', connected: true },
+      { x: width * 0.34, y: height * 0.38, label: 'B2', connected: score >= 2 },
+      { x: width * 0.50, y: height * 0.30, label: 'N1', connected: score >= 4 },
+      { x: width * 0.66, y: height * 0.38, label: 'B3', connected: score >= 6 },
+      { x: width * 0.84, y: height * 0.52, label: 'B4', connected: score >= 8 }
+    ];
+
+    context.save();
+    context.strokeStyle = '#75694f';
+    context.lineWidth = 4;
+    context.setLineDash([10, 7]);
+
+    for (let i = 0; i < nodes.length - 1; i += 1) {
+      context.beginPath();
+      context.moveTo(nodes[i].x, nodes[i].y);
+      context.lineTo(nodes[i + 1].x, nodes[i + 1].y);
+      context.stroke();
+    }
+
+    context.setLineDash([]);
+    nodes.forEach((node, index) => {
+      context.beginPath();
+      context.arc(node.x, node.y, node.connected ? 11 : 8, 0, Math.PI * 2);
+      context.fillStyle = node.connected ? (index === 2 ? '#eccb67' : '#e66a3c') : '#c9b98e';
+      context.fill();
+      context.strokeStyle = '#18322b';
+      context.lineWidth = 2;
+      context.stroke();
+
+      if (node.connected) {
+        context.beginPath();
+        context.arc(node.x, node.y, 14 + pulse * 5, 0, Math.PI * 2);
+        context.strokeStyle = 'rgba(230, 106, 60, 0.45)';
+        context.lineWidth = 2;
+        context.stroke();
+      }
+
+      context.fillStyle = '#18322b';
+      context.font = '800 9px Arial';
+      context.textAlign = 'center';
+      context.fillText(node.label, node.x, node.y - 18);
+    });
+
+    context.restore();
+
+    const bellows = [
+      { x: width * 0.08, y: height * 0.60, flip: 1 },
+      { x: width * 0.92, y: height * 0.60, flip: -1 }
+    ];
+
+    bellows.forEach((bellowsNode) => {
+      context.save();
+      context.translate(bellowsNode.x, bellowsNode.y);
+      context.scale(bellowsNode.flip, 1);
+      context.fillStyle = '#18322b';
+      context.beginPath();
+      context.moveTo(-20, -8);
+      context.lineTo(18, -16);
+      context.lineTo(26, 16);
+      context.lineTo(-20, 8);
+      context.closePath();
+      context.fill();
+
+      context.strokeStyle = '#eccb67';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(-12, -8);
+      context.lineTo(-2, 8);
+      context.lineTo(10, -9);
+      context.stroke();
+
+      context.restore();
+
+      context.strokeStyle = '#75694f';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(bellowsNode.x + bellowsNode.flip * 24, bellowsNode.y);
+      context.lineTo(bellowsNode.flip > 0 ? width * 0.16 : width * 0.84, height * 0.52);
+      context.stroke();
+    });
   }
 
   function loop(time) {
