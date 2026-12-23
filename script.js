@@ -58,16 +58,16 @@ if (canvas) {
 
     if (nextState === 'menu') {
       statePanel.hidden = false;
-      gameKicker.textContent = 'Fresco Catch';
-      gameTitle.textContent = 'Ready?';
-      gameMessage.textContent = 'Move the basket and collect eight falling color pieces.';
-      gameButton.textContent = 'Start game';
+      gameKicker.textContent = 'Dome Restoration';
+      gameTitle.textContent = 'The scaffold awaits.';
+      gameMessage.textContent = 'Guide the cart to catch eight fresco tiles before the dome workshop closes.';
+      gameButton.textContent = 'Begin restoration';
     } else if (nextState === 'playing') {
       statePanel.hidden = true;
     } else if (nextState === 'win') {
-      showResult('You won!', 'All eight pieces collected.', 'Play again');
+      showResult('Restoration complete!', 'All eight fresco tiles are safely restored.', 'Restore again');
     } else if (nextState === 'lose') {
-      showResult('Time is up', `You collected ${score} of 8 pieces.`, 'Try again');
+      showResult('Workshop closed', `You restored ${score} of 8 fresco tiles.`, 'Try again');
     }
 
     canvas.setAttribute('aria-label', `Game state: ${nextState}`);
@@ -76,7 +76,7 @@ if (canvas) {
   function showResult(kicker, message, buttonText) {
     statePanel.hidden = false;
     gameKicker.textContent = kicker;
-    gameTitle.textContent = kicker === 'You won!' ? 'Beautiful!' : 'Almost!';
+    gameTitle.textContent = kicker === 'Restoration complete!' ? 'Masterpiece!' : 'The bells have rung.';
     gameMessage.textContent = message;
     gameButton.textContent = buttonText;
   }
@@ -113,7 +113,8 @@ if (canvas) {
       y: -24,
       radius: 10 + Math.random() * 7,
       speed: 95 + Math.random() * 80,
-      color: colors[Math.floor(Math.random() * colors.length)]
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rotation: (Math.random() - 0.5) * 0.35
     });
   }
 
@@ -141,21 +142,107 @@ if (canvas) {
 
   function draw() {
     const bounds = canvas.getBoundingClientRect();
-    context.clearRect(0, 0, bounds.width, bounds.height);
+    const width = bounds.width;
+    const height = bounds.height;
+    context.clearRect(0, 0, width, height);
 
-    context.fillStyle = '#f6f3ea';
-    context.fillRect(0, 0, bounds.width, bounds.height);
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#fffdf7');
+    sky.addColorStop(1, '#e9dcae');
+    context.fillStyle = sky;
+    context.fillRect(0, 0, width, height);
+
+    const domeWidth = Math.min(width * 0.74, 430);
+    const domeLeft = (width - domeWidth) / 2;
+    const domeTop = height * 0.06;
+
+    context.fillStyle = '#c9b98e';
+    context.beginPath();
+    context.moveTo(domeLeft, height * 0.48);
+    context.quadraticCurveTo(width * 0.5, domeTop - 10, domeLeft + domeWidth, height * 0.48);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = '#e8d99f';
+    context.beginPath();
+    context.moveTo(domeLeft + 8, height * 0.46);
+    context.quadraticCurveTo(width * 0.5, domeTop, domeLeft + domeWidth - 8, height * 0.46);
+    context.closePath();
+    context.fill();
+
+    context.strokeStyle = '#9a8051';
+    context.lineWidth = 2;
+    for (let i = -3; i <= 3; i += 1) {
+      context.beginPath();
+      context.moveTo(width * 0.5 + i * domeWidth * 0.065, domeTop + 20);
+      context.quadraticCurveTo(width * 0.5 + i * domeWidth * 0.09, height * 0.27, width * 0.5 + i * domeWidth * 0.14, height * 0.46);
+      context.stroke();
+    }
+
+    context.fillStyle = '#18322b';
+    context.beginPath();
+    context.arc(width * 0.5, domeTop + 24, Math.min(18, width * 0.035), 0, Math.PI * 2);
+    context.fill();
+
+    const floorTop = height * 0.64;
+    context.fillStyle = '#d8c28d';
+    context.fillRect(0, floorTop, width, height - floorTop);
+
+    context.strokeStyle = '#aa9670';
+    context.lineWidth = 1;
+    for (let x = 0; x < width; x += 24) {
+      context.beginPath();
+      context.moveTo(x, floorTop);
+      context.lineTo(x - 30, height);
+      context.stroke();
+    }
+
+    context.strokeStyle = '#75694f';
+    context.lineWidth = 5;
+    context.strokeRect(domeLeft - 28, height * 0.29, domeWidth + 56, height * 0.38);
+
+    context.lineWidth = 3;
+    for (let y = height * 0.31; y < height * 0.67; y += 30) {
+      context.beginPath();
+      context.moveTo(domeLeft - 28, y);
+      context.lineTo(domeLeft + domeWidth + 28, y);
+      context.stroke();
+    }
+    for (let x = domeLeft - 28; x <= domeLeft + domeWidth + 28; x += 48) {
+      context.beginPath();
+      context.moveTo(x, height * 0.29);
+      context.lineTo(x, height * 0.67);
+      context.stroke();
+    }
+
+    context.fillStyle = '#18322b';
+    const columnWidth = Math.max(12, width * 0.035);
+    [domeLeft - 8, domeLeft + domeWidth + 8 - columnWidth].forEach((x) => {
+      context.fillRect(x, height * 0.43, columnWidth, height * 0.29);
+      context.fillRect(x - 8, height * 0.71, columnWidth + 16, 10);
+      context.fillRect(x - 5, height * 0.40, columnWidth + 10, 9);
+    });
 
     pieces.forEach((piece) => {
+      context.save();
+      context.translate(piece.x, piece.y);
+      context.rotate(piece.rotation);
       context.fillStyle = piece.color;
-      context.beginPath();
-      context.arc(piece.x, piece.y, piece.radius, 0, Math.PI * 2);
-      context.fill();
+      context.fillRect(-piece.radius, -piece.radius, piece.radius * 2, piece.radius * 2);
+      context.strokeStyle = '#fffdf7';
+      context.lineWidth = 2;
+      context.strokeRect(-piece.radius + 3, -piece.radius + 3, piece.radius * 2 - 6, piece.radius * 2 - 6);
+      context.restore();
     });
 
     context.fillStyle = '#18322b';
     context.beginPath();
-    context.roundRect(basket.x, basket.y, basket.width, basket.height, 9);
+    context.roundRect(basket.x, basket.y, basket.width, basket.height, 8);
+    context.fill();
+    context.fillStyle = '#eccb67';
+    context.beginPath();
+    context.arc(basket.x + 18, basket.y + basket.height + 8, 8, 0, Math.PI * 2);
+    context.arc(basket.x + basket.width - 18, basket.y + basket.height + 8, 8, 0, Math.PI * 2);
     context.fill();
   }
 
