@@ -42,6 +42,7 @@ if (canvas) {
   let forgeTargetTemperature = 18;
   let hearthTemperatures = [18, 18, 18];
   let limePlasterDryness = 0;
+  let coolingFailureTimer = 0;
   let level = 1;
   let pieces = [];
   let lastTime = 0;
@@ -65,7 +66,7 @@ if (canvas) {
     draw();
   }
 
-  function setState(nextState) {
+  function setState(nextState, failureReason) {
     gameState = nextState;
 
     if (nextState === 'menu') {
@@ -79,7 +80,18 @@ if (canvas) {
     } else if (nextState === 'win') {
       showResult('Restoration complete!', 'All eight fresco tiles are restored and the lime plaster is dry.', 'Restore again');
     } else if (nextState === 'lose') {
-      showResult('Workshop closed', `You restored ${score} of 8 fresco tiles.`, 'Try again');
+      const failureMessages = {
+        overheating: 'The forge reached 980°C. Lower the bellows pressure before the hearth overheats.',
+        cooling: 'The lime plaster cooled below 45°C for too long. Keep the hearth hot while it dries.',
+        drying: 'The workshop closed before the lime plaster finished drying.',
+        timer: `You restored ${score} of 8 fresco tiles before the workshop closed.`
+      };
+      showResult(
+        'Restoration failed',
+        failureMessages[failureReason] || failureMessages.timer,
+        'Try again',
+        'The bells have rung.'
+      );
     }
 
     canvas.setAttribute('aria-label', `Game state: ${nextState}`);
@@ -88,15 +100,15 @@ if (canvas) {
       menu: 'Ready',
       playing: 'Restoring',
       win: 'Complete',
-      lose: 'Closed'
+      lose: 'Failed'
     };
     statusDisplay.textContent = statusLabels[nextState] || nextState;
   }
 
-  function showResult(kicker, message, buttonText) {
+  function showResult(kicker, message, buttonText, title) {
     statePanel.hidden = false;
     gameKicker.textContent = kicker;
-    gameTitle.textContent = kicker === 'Restoration complete!' ? 'Masterpiece!' : 'The bells have rung.';
+    gameTitle.textContent = title || (kicker === 'Restoration complete!' ? 'Masterpiece!' : 'The bells have rung.');
     gameMessage.textContent = message;
     gameButton.textContent = buttonText;
   }
@@ -111,6 +123,7 @@ if (canvas) {
     forgeTargetTemperature = 18;
     hearthTemperatures = [18, 18, 18];
     limePlasterDryness = 0;
+    coolingFailureTimer = 0;
     level = 1;
     temperatureDisplay.textContent = '18°C';
     plasterDisplay.textContent = '0%';
@@ -121,7 +134,9 @@ if (canvas) {
     timerId = window.setInterval(() => {
       timeLeft -= 1;
       timeDisplay.textContent = String(timeLeft);
-      if (timeLeft <= 0) finishGame('lose');
+      if (timeLeft <= 0) {
+        finishGame('lose', score >= 8 ? 'drying' : 'timer');
+      }
     }, 1000);
 
     lastTime = performance.now();
@@ -131,11 +146,11 @@ if (canvas) {
     airflowPhase = 0;
   }
 
-  function finishGame(nextState) {
+  function finishGame(nextState, failureReason) {
     if (gameState !== 'playing') return;
     clearInterval(timerId);
     cancelAnimationFrame(animationFrame);
-    setState(nextState);
+    setState(nextState, failureReason);
   }
 
   function addPiece() {
@@ -201,6 +216,25 @@ if (canvas) {
     if (limePlasterDryness >= 100) finishGame('win');
   }
 
+  function checkFailureConditions(delta) {
+    if (temperature >= 980) {
+      finishGame('lose', 'overheating');
+      return true;
+    }
+
+    if (score >= 8 && temperature < 45) {
+      coolingFailureTimer += delta;
+      if (coolingFailureTimer >= 3) {
+        finishGame('lose', 'cooling');
+        return true;
+      }
+    } else {
+      coolingFailureTimer = 0;
+    }
+
+    return false;
+  }
+
   function update(delta) {
     const height = canvas.getBoundingClientRect().height;
     const width = canvas.getBoundingClientRect().width;
@@ -213,7 +247,7 @@ if (canvas) {
 
     if (gameState === 'playing') {
       calculateForgeTemperature(delta);
-      updateLimePlaster(delta);
+      if (!checkFailureConditions(delta)) updateLimePlaster(delta);
     }
 
     pieces.forEach((piece) => {
