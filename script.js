@@ -67,6 +67,9 @@ if (canvas) {
   let airflowPhase = 0;
   let guideStep = 0;
   let repositionTargetX = null;
+  let particles = [];
+  let impactRipples = [];
+  let basketPulse = 0;
 
   const guideSteps = [
     'Move with the mouse, drag, or left/right arrows. Use the on-screen controls too.',
@@ -197,6 +200,9 @@ if (canvas) {
     compression = 0;
     targetCompression = 0;
     airflowPhase = 0;
+    particles = [];
+    impactRipples = [];
+    basketPulse = 0;
   }
 
   function finishGame(nextState, failureReason) {
@@ -331,6 +337,44 @@ if (canvas) {
     airflowPhase += 0.4;
   }
 
+  function emitParticles(x, y, color, count, speed) {
+    for (let index = 0; index < count; index += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const velocity = speed * (0.35 + Math.random() * 0.65);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * velocity,
+        vy: Math.sin(angle) * velocity,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        size: 2 + Math.random() * 3,
+        color
+      });
+    }
+  }
+
+  function addImpactRipple(x, y, color) {
+    impactRipples.push({ x, y, color, life: 0.42 });
+  }
+
+  function updateEffects(delta) {
+    particles.forEach((particle) => {
+      particle.life -= delta;
+      particle.x += particle.vx * delta;
+      particle.y += particle.vy * delta;
+      particle.vy += 70 * delta;
+      particle.vx *= Math.max(0, 1 - delta * 1.8);
+    });
+    particles = particles.filter((particle) => particle.life > 0);
+
+    impactRipples.forEach((ripple) => {
+      ripple.life -= delta;
+    });
+    impactRipples = impactRipples.filter((ripple) => ripple.life > 0);
+    basketPulse = Math.max(0, basketPulse - delta * 3.8);
+  }
+
   function checkFailureConditions(delta) {
     if (temperature >= 980) {
       finishGame('lose', 'overheating');
@@ -359,6 +403,7 @@ if (canvas) {
     targetCompression *= Math.max(0, 1 - delta * 0.42);
     airflowPhase += delta * (1.8 + level * 0.35);
     const airflow = compression * Math.sin(airflowPhase) * 18;
+    updateEffects(delta);
 
     if (repositionTargetX !== null) {
       basket.x += (repositionTargetX - basket.x) * Math.min(1, delta * 6);
@@ -399,6 +444,8 @@ if (canvas) {
         }
 
         piece.railHit = rail.id;
+        emitParticles(collision.closestX, collision.closestY, '#eccb67', 7, 72);
+        addImpactRipple(collision.closestX, collision.closestY, '#e66a3c');
         targetCompression = Math.min(1, targetCompression + 0.08);
         airflowPhase += 0.18;
       });
@@ -424,6 +471,9 @@ if (canvas) {
         piece.caught = true;
         score += 1;
         scoreDisplay.textContent = String(score);
+        emitParticles(piece.x, piece.y, piece.color, 12, 92);
+        addImpactRipple(basket.x + basket.width / 2, basket.y, '#eccb67');
+        basketPulse = 1;
         targetCompression = Math.min(1, targetCompression + 0.16);
         airflowPhase += 0.35;
       }
@@ -529,15 +579,22 @@ if (canvas) {
       context.restore();
     });
 
+    context.save();
+    context.translate(basket.x + basket.width / 2, basket.y + basket.height / 2);
+    context.scale(1 + basketPulse * 0.08, 1 - basketPulse * 0.12);
+    context.translate(-basket.width / 2, -basket.height / 2);
     context.fillStyle = '#18322b';
     context.beginPath();
-    context.roundRect(basket.x, basket.y, basket.width, basket.height, 8);
+    context.roundRect(0, 0, basket.width, basket.height, 8);
     context.fill();
+    context.restore();
     context.fillStyle = '#eccb67';
     context.beginPath();
     context.arc(basket.x + 18, basket.y + basket.height + 8, 8, 0, Math.PI * 2);
     context.arc(basket.x + basket.width - 18, basket.y + basket.height + 8, 8, 0, Math.PI * 2);
     context.fill();
+
+    drawEffects();
 
     drawBellowsNetwork(width, height);
     drawForgeHearths(width, height);
@@ -573,6 +630,30 @@ if (canvas) {
         context.lineWidth = 3;
         context.stroke();
       }
+      context.restore();
+    });
+  }
+
+  function drawEffects() {
+    particles.forEach((particle) => {
+      context.save();
+      context.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      context.fillStyle = particle.color;
+      context.beginPath();
+      context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    });
+
+    impactRipples.forEach((ripple) => {
+      const progress = 1 - ripple.life / 0.42;
+      context.save();
+      context.globalAlpha = 1 - progress;
+      context.strokeStyle = ripple.color;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(ripple.x, ripple.y, 5 + progress * 22, 0, Math.PI * 2);
+      context.stroke();
       context.restore();
     });
   }
