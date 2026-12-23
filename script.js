@@ -39,6 +39,7 @@ if (canvas) {
   let timeLeft = 30;
   let temperature = 18;
   let forgeTargetTemperature = 18;
+  let hearthTemperatures = [18, 18, 18];
   let level = 1;
   let pieces = [];
   let lastTime = 0;
@@ -106,6 +107,7 @@ if (canvas) {
     timeDisplay.textContent = '30';
     temperature = 18;
     forgeTargetTemperature = 18;
+    hearthTemperatures = [18, 18, 18];
     level = 1;
     temperatureDisplay.textContent = '18°C';
     levelDisplay.textContent = '1';
@@ -148,21 +150,34 @@ if (canvas) {
 
   function calculateForgeTemperature(delta) {
     const hearthTargets = [360, 680, 960];
-    const activeHeats = hearthTargets.map((heat, index) => {
-      const threshold = [2, 4, 6][index];
-      return score >= threshold ? heat : 0;
+    const levelHeat = level * 12;
+    const pressure = compression;
+    const pressureMultiplier = 1 + pressure * 0.42;
+    const pressureBoost = pressure * 180;
+    const thresholds = [2, 4, 6];
+    let activeHearthCount = 0;
+
+    hearthTemperatures = hearthTemperatures.map((currentTemperature, index) => {
+      const active = score >= thresholds[index];
+      const targetTemperature = active
+        ? 18 + hearthTargets[index] * pressureMultiplier + pressureBoost + levelHeat
+        : 18;
+      const responseRate = active ? 0.48 + pressure * 0.3 : 1.8;
+
+      if (active) activeHearthCount += 1;
+
+      return Math.round(
+        currentTemperature + (targetTemperature - currentTemperature) * Math.min(1, delta * responseRate)
+      );
     });
 
-    const activeHearthCount = activeHeats.filter((heat) => heat > 0).length;
-    const combinedHearthHeat = activeHeats.reduce((total, heat) => total + heat, 0);
-    const compressionBoost = activeHearthCount > 0 ? compression * 180 : 0;
-    const levelHeat = level * 12;
-
-    forgeTargetTemperature = 18 + combinedHearthHeat * (0.24 + compression * 0.42) + compressionBoost + levelHeat;
+    forgeTargetTemperature = activeHearthCount > 0
+      ? Math.max(...hearthTemperatures.filter((_, index) => score >= thresholds[index]))
+      : 18;
     forgeTargetTemperature = Math.min(980, forgeTargetTemperature);
 
     const coolingRate = activeHearthCount === 0 ? 1.8 : 0.32;
-    const responseRate = activeHearthCount === 0 ? coolingRate : 0.48 + compression * 0.3;
+    const responseRate = activeHearthCount === 0 ? coolingRate : 0.48 + pressure * 0.3;
     temperature += (forgeTargetTemperature - temperature) * Math.min(1, delta * responseRate);
 
     temperature = Math.round(temperature);
@@ -549,7 +564,10 @@ if (canvas) {
 
     hearths.forEach((hearth, index) => {
       const active = score >= hearth.threshold;
-      const flare = 0.75 + Math.sin(time * 0.008 + index * 1.7) * 0.18;
+      const heatLevel = Math.min(1, hearthTemperatures[index] / 980);
+      const flare = active
+        ? 0.75 + Math.sin(time * 0.008 + index * 1.7) * 0.18 + compression * 0.28 + heatLevel * 0.22
+        : 0.75;
       const hearthWidth = Math.max(42, width * 0.105);
 
       context.fillStyle = '#c9b98e';
@@ -573,7 +591,7 @@ if (canvas) {
         context.stroke();
       }
 
-      if (active || compression > 0.12) {
+      if (active) {
         context.fillStyle = '#e66a3c';
         context.beginPath();
         context.moveTo(hearth.x - 16 * flare, hearth.y - 5);
