@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Fresco Bellows - Fresh ideas for modern digital experiences">
+  <title>Fresco Bellows</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Main navigation">
+      <a class="brand" href="#">Fresco Bellows</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">
+        <span class="sr-only">Toggle menu</span>
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#about">About</a></li>
+        <li><a href="#services">Services</a></li>
+        <li><a class="button button-small" href="#contact">Get in touch</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Creative studio</p>
+          <h1>Fresh ideas, thoughtfully built.</h1>
+          <p class="hero-text">We create clear, memorable digital experiences that help brands connect, grow, and stand out.</p>
+          <div class="hero-actions">
+            <a class="button" href="#services">Explore services</a>
+            <a class="text-link" href="#about">About us <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <div class="hero-art" aria-label="Abstract decorative composition">
+          <canvas id="hero-canvas" role="img" aria-label="Animated abstract composition in green, orange, and yellow">
+            Abstract composition in green, orange, and yellow.
+          </canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="about">
+      <div class="container intro">
+        <p class="eyebrow">About us</p>
+        <h2>Small team. Big imagination.</h2>
+        <p>Fresco Bellows brings strategy, design, and development together in one focused creative practice.</p>
+      </div>
+    </section>
+
+    <section class="section services" id="services">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">What we do</p>
+            <h2>Built for meaningful impact.</h2>
+          </div>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <span class="card-number">01</span>
+            <h3>Brand strategy</h3>
+            <p>Positioning, messaging, and visual systems that make your story easy to understand.</p>
+          </article>
+          <article class="card">
+            <span class="card-number">02</span>
+            <h3>Web design</h3>
+            <p>Beautiful, accessible websites designed around real people and practical goals.</p>
+          </article>
+          <article class="card">
+            <span class="card-number">03</span>
+            <h3>Development</h3>
+            <p>Fast, reliable implementations that give your team a solid foundation to grow.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact-section" id="contact">
+      <div class="container contact">
+        <div>
+          <p class="eyebrow">Start a project</p>
+          <h2>Have something in mind?</h2>
+        </div>
+        <a class="button button-light" href="mailto:hello@frescobellows.example">hello@frescobellows.example</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; <span id="year"></span> Fresco Bellows</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
