@@ -160,6 +160,11 @@ h3 {
   touch-action: none;
 }
 
+.hero-art canvas:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 4px;
+}
+
 .section { padding: 110px 0; }
 
 .intro {

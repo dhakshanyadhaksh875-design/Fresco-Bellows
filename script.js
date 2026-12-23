@@ -69,15 +69,15 @@ if (canvas) {
   let repositionTargetX = null;
 
   const guideSteps = [
-    'Move the cart with the left and right arrows, or use the on-screen controls.',
+    'Move with the mouse, drag, or left/right arrows. Use the on-screen controls too.',
     'Catch fresco tiles in the cart. Each tile charges the next rail and hearth.',
-    'Press Bellows or Space to raise pressure and heat the active hearth.',
+    'Press Bellows, Space, or double-click the canvas to raise pressure.',
     'After eight tiles, keep the forge above 45°C until the plaster reaches 100%.'
   ];
   const advancedGuideSteps = [
     'Use Reposition or R to move the cart to the next node on the zig-zag route.',
     'Catch tiles in sequence. The advanced route charges B1 through B5 one node at a time.',
-    'Press Bellows or Space to raise pressure and heat the active hearth.',
+    'Press Bellows, Space, or double-click the canvas to raise pressure.',
     'After eight tiles, keep the forge above 45°C while the plaster dries rapidly.'
   ];
 
@@ -211,6 +211,7 @@ if (canvas) {
     cancelAnimationFrame(animationFrame);
     loop.spawnedAt = 0;
     animationFrame = requestAnimationFrame(loop);
+    canvas.focus({ preventScroll: true });
   }
 
   function addPiece() {
@@ -992,21 +993,56 @@ if (canvas) {
     if (gameState === 'playing') moveBasket(event.clientX);
   });
   canvas.addEventListener('pointerdown', (event) => {
-    if (gameState === 'playing') moveBasket(event.clientX);
+    if (gameState !== 'playing') return;
+    if (event.button === 2) {
+      applyBellowsPressure();
+      return;
+    }
+    if (event.button !== 0) return;
+    moveBasket(event.clientX);
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    if (canvas.hasPointerCapture(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
+  });
+  canvas.addEventListener('dblclick', () => {
+    applyBellowsPressure();
+  });
+  canvas.addEventListener('wheel', (event) => {
+    if (gameState !== 'playing' || event.deltaY >= 0) return;
+    event.preventDefault();
+    applyBellowsPressure();
+  }, { passive: false });
+  canvas.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
   });
 
   window.addEventListener('keydown', (event) => {
+    const isButton = event.target instanceof HTMLElement && event.target.closest('button');
+
     if (gameState !== 'playing') {
-      if (event.key === 'Enter' || event.key === ' ') {
+      if (!isButton && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
         beginGame(gameState === 'levelComplete' ? 2 : 1);
       }
       return;
     }
 
-    if (event.key === 'ArrowLeft') moveBasketBy(-24);
-    if (event.key === 'ArrowRight') moveBasketBy(24);
-    if (event.key.toLowerCase() === 'r') repositionBasket();
-    if (event.key === ' ' && !event.target.closest('button')) {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      moveBasketBy(-24);
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      moveBasketBy(24);
+    }
+    if (event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      repositionBasket();
+    }
+    if (event.key === ' ' && !isButton) {
       event.preventDefault();
       applyBellowsPressure();
     }
