@@ -35,10 +35,18 @@
             <a class="text-link" href="#about">About us <span aria-hidden="true">→</span></a>
           </div>
         </div>
-        <div class="hero-art" aria-label="Abstract decorative composition">
-          <canvas id="hero-canvas" role="img" aria-label="Animated abstract composition in green, orange, and yellow">
-            Abstract composition in green, orange, and yellow.
-          </canvas>
+        <div class="hero-art" aria-label="Fresco Catch game">
+          <canvas id="hero-canvas" role="img" aria-label="A game: collect falling color pieces"></canvas>
+          <div class="game-hud" aria-live="polite">
+            <span>Score <strong id="game-score">0</strong>/8</span>
+            <span>Time <strong id="game-time">30</strong>s</span>
+          </div>
+          <div class="game-state" id="game-state" role="dialog" aria-labelledby="game-title">
+            <p class="eyebrow" id="game-kicker">Fresco Catch</p>
+            <h2 id="game-title">Ready?</h2>
+            <p id="game-message">Move the basket and collect eight falling color pieces.</p>
+            <button class="button game-button" id="game-button" type="button">Start game</button>
+          </div>
         </div>
       </div>
     </section>
