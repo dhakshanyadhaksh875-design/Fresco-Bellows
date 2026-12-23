@@ -253,6 +253,25 @@ h3 {
   text-transform: uppercase;
 }
 
+.game-guide {
+  position: absolute;
+  top: 64px;
+  left: 18px;
+  right: 18px;
+  z-index: 2;
+  margin: 0;
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  background: rgba(255, 253, 247, 0.92);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+}
+
+.game-guide[hidden] { display: none; }
+
 .game-state {
   position: absolute;
   inset: 48px 18px 18px;
@@ -290,6 +309,7 @@ h3 {
   .section { padding: 80px 0; }
   .contact { align-items: flex-start; flex-direction: column; justify-content: center; padding: 60px 0; }
   .game-hud { grid-template-columns: repeat(3, 1fr); font-size: 0.68rem; }
+  .game-guide { top: 92px; font-size: 0.68rem; }
   .game-state { inset: 72px 12px 12px; }
 }
 

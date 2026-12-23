@@ -31,6 +31,7 @@ if (canvas) {
   const timeDisplay = document.querySelector('#game-time');
   const temperatureDisplay = document.querySelector('#game-temperature');
   const plasterDisplay = document.querySelector('#game-plaster');
+  const guideDisplay = document.querySelector('#game-guide');
   const levelDisplay = document.querySelector('#game-level');
   const statusDisplay = document.querySelector('#game-status');
 
@@ -77,9 +78,12 @@ if (canvas) {
       gameButton.textContent = 'Begin restoration';
     } else if (nextState === 'playing') {
       statePanel.hidden = true;
+      guideDisplay.hidden = false;
     } else if (nextState === 'win') {
+      guideDisplay.hidden = true;
       showResult('Restoration complete!', 'All eight fresco tiles are restored and the lime plaster is dry.', 'Restore again');
     } else if (nextState === 'lose') {
+      guideDisplay.hidden = true;
       const failureMessages = {
         overheating: 'The forge reached 980°C. Lower the bellows pressure before the hearth overheats.',
         cooling: 'The lime plaster cooled below 45°C for too long. Keep the hearth hot while it dries.',
@@ -128,6 +132,7 @@ if (canvas) {
     temperatureDisplay.textContent = '18°C';
     plasterDisplay.textContent = '0%';
     levelDisplay.textContent = '1';
+    updateGuide();
     setState('playing');
 
     clearInterval(timerId);
@@ -216,6 +221,33 @@ if (canvas) {
     if (limePlasterDryness >= 100) finishGame('win');
   }
 
+  function getBeginnerGuide() {
+    if (score >= 8) {
+      return limePlasterDryness >= 100
+        ? 'Restoration complete.'
+        : `Keep the forge above 45°C. Plaster drying: ${Math.round(limePlasterDryness)}%.`;
+    }
+
+    const guides = [
+      'Catch a tile. Follow the yellow guide rail from B1 to B2.',
+      'Catch another tile to charge B2 and light H1.',
+      'B2 is charged. Follow the yellow guide rail to N1.',
+      'Catch another tile to charge N1.',
+      'N1 is charged. Follow the yellow guide rail to B3.',
+      'Catch another tile to charge B3.',
+      'B3 is charged. Follow the yellow guide rail to B4.',
+      'Catch the final tile to charge B4.'
+    ];
+
+    return guides[score];
+  }
+
+  function updateGuide() {
+    const message = getBeginnerGuide();
+    guideDisplay.textContent = message;
+    canvas.setAttribute('aria-label', `Renaissance dome restoration puzzle. ${message}`);
+  }
+
   function checkFailureConditions(delta) {
     if (temperature >= 980) {
       finishGame('lose', 'overheating');
@@ -247,6 +279,7 @@ if (canvas) {
 
     if (gameState === 'playing') {
       calculateForgeTemperature(delta);
+      updateGuide();
       if (!checkFailureConditions(delta)) updateLimePlaster(delta);
     }
 
@@ -496,6 +529,8 @@ if (canvas) {
 
     context.save();
 
+    const guideRailIndex = score < 8 ? Math.floor(score / 2) : -1;
+
     for (let i = 0; i < nodes.length - 1; i += 1) {
       const mayShareRail = nodesMayShareRail(nodes[i], nodes[i + 1]);
       const sourceActive = nodes[i].state === 'charged' || nodes[i].state === 'overload';
@@ -505,10 +540,28 @@ if (canvas) {
       context.beginPath();
       context.moveTo(nodes[i].x, nodes[i].y);
       context.lineTo(nodes[i + 1].x, nodes[i + 1].y);
-      context.strokeStyle = railActive ? '#e66a3c' : '#75694f';
-      context.lineWidth = railActive ? 5 : 3;
-      context.setLineDash(railActive ? [8, 5] : [10, 8]);
+      const isGuideRail = i === guideRailIndex && gameState === 'playing';
+      context.strokeStyle = isGuideRail ? '#eccb67' : railActive ? '#e66a3c' : '#75694f';
+      context.lineWidth = isGuideRail ? 6 : railActive ? 5 : 3;
+      context.setLineDash(isGuideRail ? [12, 7] : railActive ? [8, 5] : [10, 8]);
       context.stroke();
+
+      if (isGuideRail) {
+        const dx = nodes[i + 1].x - nodes[i].x;
+        const dy = nodes[i + 1].y - nodes[i].y;
+        const length = Math.hypot(dx, dy) || 1;
+        const arrowX = nodes[i].x + dx * 0.5;
+        const arrowY = nodes[i].y + dy * 0.5;
+        const normalX = -dy / length;
+        const normalY = dx / length;
+        context.beginPath();
+        context.moveTo(arrowX + dx / length * 8, arrowY + dy / length * 8);
+        context.lineTo(arrowX - dx / length * 7 + normalX * 7, arrowY - dy / length * 7 + normalY * 7);
+        context.lineTo(arrowX - dx / length * 7 - normalX * 7, arrowY - dy / length * 7 - normalY * 7);
+        context.closePath();
+        context.fillStyle = '#e66a3c';
+        context.fill();
+      }
 
       if (railActive) {
         const flowOffset = (time * 0.03) % 13;
