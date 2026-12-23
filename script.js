@@ -132,6 +132,8 @@ if (canvas) {
       y: -24,
       radius: 10 + Math.random() * 7,
       speed: 95 + Math.random() * 80,
+      vx: (Math.random() - 0.5) * 26,
+      vy: 95 + Math.random() * 80,
       color: colors[Math.floor(Math.random() * colors.length)],
       rotation: (Math.random() - 0.5) * 0.35
     });
@@ -139,9 +141,46 @@ if (canvas) {
 
   function update(delta) {
     const height = canvas.getBoundingClientRect().height;
+    const width = canvas.getBoundingClientRect().width;
+    const rails = getRailSegments(width, height);
 
     pieces.forEach((piece) => {
-      piece.y += piece.speed * delta;
+      piece.vy += 22 * delta;
+      piece.x += piece.vx * delta;
+      piece.y += piece.vy * delta;
+
+      rails.forEach((rail) => {
+        if (!rail.active || piece.railHit === rail.id) return;
+
+        const collision = getSegmentCollision(piece, rail, 8);
+        if (!collision) return;
+
+        const penetration = piece.radius + 4 - collision.distance;
+        piece.x += collision.normalX * penetration;
+        piece.y += collision.normalY * penetration;
+
+        const velocityDotNormal = piece.vx * collision.normalX + piece.vy * collision.normalY;
+        if (velocityDotNormal < 0) {
+          piece.vx -= 1.65 * velocityDotNormal * collision.normalX;
+          piece.vy -= 1.65 * velocityDotNormal * collision.normalY;
+          piece.vx *= 0.82;
+          piece.vy *= 0.82;
+        }
+
+        piece.railHit = rail.id;
+      });
+
+      if (piece.x < piece.radius) {
+        piece.x = piece.radius;
+        piece.vx = Math.abs(piece.vx) * 0.75;
+      } else if (piece.x > width - piece.radius) {
+        piece.x = width - piece.radius;
+        piece.vx = -Math.abs(piece.vx) * 0.75;
+      }
+
+      if (piece.railHit && !rails.some((rail) => rail.id === piece.railHit && getSegmentCollision(piece, rail, 12))) {
+        piece.railHit = null;
+      }
 
       if (
         piece.y + piece.radius >= basket.y &&
@@ -267,6 +306,40 @@ if (canvas) {
     context.fill();
 
     drawBellowsNetwork(width, height);
+
+    const railSegments = getRailSegments(width, height);
+
+    railSegments.forEach((rail) => {
+      const dx = rail.b.x - rail.a.x;
+      const dy = rail.b.y - rail.a.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const normalX = -dy / length;
+      const normalY = dx / length;
+
+      context.save();
+      context.lineCap = 'round';
+      [-3.5, 3.5].forEach((offset) => {
+        context.beginPath();
+        context.moveTo(rail.a.x + normalX * offset, rail.a.y + normalY * offset);
+        context.lineTo(rail.b.x + normalX * offset, rail.b.y + normalY * offset);
+        context.strokeStyle = rail.active ? '#18322b' : '#a89a79';
+        context.lineWidth = 3;
+        context.stroke();
+      });
+
+      for (let distance = 12; distance < length; distance += 18) {
+        const ratio = distance / length;
+        const sleeperX = rail.a.x + dx * ratio;
+        const sleeperY = rail.a.y + dy * ratio;
+        context.beginPath();
+        context.moveTo(sleeperX - normalX * 7, sleeperY - normalY * 7);
+        context.lineTo(sleeperX + normalX * 7, sleeperY + normalY * 7);
+        context.strokeStyle = rail.active ? '#75694f' : '#c9b98e';
+        context.lineWidth = 3;
+        context.stroke();
+      }
+      context.restore();
+    });
   }
 
   function drawBellowsNetwork(width, height, time = performance.now()) {
@@ -422,6 +495,48 @@ if (canvas) {
     });
   }
 
+  function getRailSegments(width, height) {
+    const points = [
+      { x: width * 0.16, y: height * 0.52, threshold: 0 },
+      { x: width * 0.34, y: height * 0.38, threshold: 2 },
+      { x: width * 0.50, y: height * 0.30, threshold: 4 },
+      { x: width * 0.66, y: height * 0.38, threshold: 6 },
+      { x: width * 0.84, y: height * 0.52, threshold: 8 }
+    ];
+
+    return points.slice(0, -1).map((point, index) => ({
+      id: `rail-${index}`,
+      a: point,
+      b: points[index + 1],
+      active: score >= points[index + 1].threshold
+    }));
+  }
+
+  function getSegmentCollision(piece, segment, railWidth) {
+    const ax = segment.a.x;
+    const ay = segment.a.y;
+    const bx = segment.b.x;
+    const by = segment.b.y;
+    const abX = bx - ax;
+    const abY = by - ay;
+    const lengthSquared = abX * abX + abY * abY;
+
+    if (lengthSquared === 0) return null;
+
+    const t = Math.max(0, Math.min(1, ((piece.x - ax) * abX + (piece.y - ay) * abY) / lengthSquared));
+    const closestX = ax + t * abX;
+    const closestY = ay + t * abY;
+    const dx = piece.x - closestX;
+    const dy = piece.y - closestY;
+    const distance = Math.hypot(dx, dy);
+
+    if (distance >= piece.radius + railWidth * 0.5) return null;
+
+    const normalX = distance > 0 ? dx / distance : -abY / Math.sqrt(lengthSquared);
+    const normalY = distance > 0 ? dy / distance : abX / Math.sqrt(lengthSquared);
+    return { closestX, closestY, normalX, normalY, distance, t };
+  }
+
   function loop(time) {
     if (gameState !== 'playing') {
       draw();
@@ -450,8 +565,12 @@ if (canvas) {
     basket.x = Math.max(0, Math.min(bounds.width - basket.width, basket.x));
   }
 
-  canvas.addEventListener('pointermove', (event) => moveBasket(event.clientX));
-  canvas.addEventListener('pointerdown', (event) => moveBasket(event.clientX));
+  canvas.addEventListener('pointermove', (event) => {
+    if (gameState === 'playing') moveBasket(event.clientX);
+  });
+  canvas.addEventListener('pointerdown', (event) => {
+    if (gameState === 'playing') moveBasket(event.clientX);
+  });
 
   window.addEventListener('keydown', (event) => {
     if (gameState !== 'playing') {
@@ -473,12 +592,12 @@ if (canvas) {
     }
   });
 
-  if ('ResizeObserver' in window) {
-    new ResizeObserver(resizeCanvas).observe(canvas);
-  } else {
-    window.addEventListener('resize', resizeCanvas);
-  }
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+  });
 
   resizeCanvas();
   setState('menu');
+  draw();
+  loop(0);
 }
