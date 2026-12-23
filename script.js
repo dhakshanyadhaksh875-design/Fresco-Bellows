@@ -113,7 +113,8 @@ if (canvas) {
     timerId = window.setInterval(() => {
       timeLeft -= 1;
       timeDisplay.textContent = String(timeLeft);
-      temperature = Math.min(26, 18 + (30 - timeLeft));
+      const activeHearths = [2, 4, 6].filter((threshold) => score >= threshold).length;
+      temperature = Math.round(Math.min(26, 18 + (30 - timeLeft) + activeHearths * 1.25));
       temperatureDisplay.textContent = `${temperature}°C`;
       if (timeLeft <= 0) finishGame('lose');
     }, 1000);
@@ -323,6 +324,7 @@ if (canvas) {
     context.fill();
 
     drawBellowsNetwork(width, height);
+    drawForgeHearths(width, height);
 
     const railSegments = getRailSegments(width, height);
 
@@ -491,6 +493,97 @@ if (canvas) {
       context.lineTo(bellowsNode.flip > 0 ? width * 0.16 : width * 0.84, height * 0.52);
       context.stroke();
     });
+  }
+
+  function drawForgeHearths(width, height, time = performance.now()) {
+    const hearths = [
+      { x: width * 0.20, y: height * 0.76, threshold: 2, label: 'H1' },
+      { x: width * 0.50, y: height * 0.72, threshold: 4, label: 'H2' },
+      { x: width * 0.80, y: height * 0.76, threshold: 6, label: 'H3' }
+    ];
+
+    context.save();
+    context.strokeStyle = '#75694f';
+    context.lineWidth = 4;
+
+    for (let i = 0; i < hearths.length - 1; i += 1) {
+      const a = hearths[i];
+      const b = hearths[i + 1];
+      context.beginPath();
+      context.moveTo(a.x, a.y - 22);
+      context.quadraticCurveTo((a.x + b.x) / 2, height * 0.64, b.x, b.y - 22);
+      context.strokeStyle = score >= b.threshold ? '#e66a3c' : '#a89a79';
+      context.setLineDash(score >= b.threshold ? [7, 5] : [10, 8]);
+      context.stroke();
+    }
+
+    context.setLineDash([]);
+
+    hearths.forEach((hearth, index) => {
+      const active = score >= hearth.threshold;
+      const flare = 0.75 + Math.sin(time * 0.008 + index * 1.7) * 0.18;
+      const hearthWidth = Math.max(42, width * 0.105);
+
+      context.fillStyle = '#c9b98e';
+      context.beginPath();
+      context.moveTo(hearth.x - hearthWidth * 0.58, hearth.y + 12);
+      context.lineTo(hearth.x - hearthWidth * 0.44, hearth.y - 20);
+      context.lineTo(hearth.x + hearthWidth * 0.44, hearth.y - 20);
+      context.lineTo(hearth.x + hearthWidth * 0.58, hearth.y + 12);
+      context.closePath();
+      context.fill();
+
+      context.fillStyle = '#18322b';
+      context.fillRect(hearth.x - hearthWidth * 0.46, hearth.y - 4, hearthWidth * 0.92, 14);
+
+      context.strokeStyle = '#75694f';
+      context.lineWidth = 2;
+      for (let x = hearth.x - hearthWidth * 0.40; x < hearth.x + hearthWidth * 0.40; x += 14) {
+        context.beginPath();
+        context.moveTo(x, hearth.y - 20);
+        context.lineTo(x, hearth.y - 6);
+        context.stroke();
+      }
+
+      if (active || compression > 0.12) {
+        context.fillStyle = '#e66a3c';
+        context.beginPath();
+        context.moveTo(hearth.x - 16 * flare, hearth.y - 5);
+        context.quadraticCurveTo(hearth.x - 8, hearth.y - 48 * flare, hearth.x, hearth.y - 20);
+        context.quadraticCurveTo(hearth.x + 10, hearth.y - 55 * flare, hearth.x + 18 * flare, hearth.y - 5);
+        context.closePath();
+        context.fill();
+
+        context.fillStyle = '#eccb67';
+        context.beginPath();
+        context.moveTo(hearth.x - 7, hearth.y - 5);
+        context.quadraticCurveTo(hearth.x, hearth.y - 30 * flare, hearth.x + 8, hearth.y - 5);
+        context.closePath();
+        context.fill();
+      } else {
+        context.fillStyle = '#75694f';
+        context.beginPath();
+        context.arc(hearth.x - 7, hearth.y - 3, 4, 0, Math.PI * 2);
+        context.arc(hearth.x + 7, hearth.y - 3, 4, 0, Math.PI * 2);
+        context.fill();
+      }
+
+      context.fillStyle = '#18322b';
+      context.font = '800 8px Arial';
+      context.textAlign = 'center';
+      context.fillText(hearth.label, hearth.x, hearth.y + 30);
+
+      const ductX = index === 0 ? width * 0.08 : index === 2 ? width * 0.92 : width * 0.50;
+      const ductY = index === 1 ? height * 0.60 : height * 0.60;
+      context.strokeStyle = active ? '#e66a3c' : '#75694f';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(hearth.x, hearth.y - 20);
+      context.quadraticCurveTo(ductX, ductY, ductX, height * 0.52);
+      context.stroke();
+    });
+
+    context.restore();
   }
 
   function getRailSegments(width, height) {
