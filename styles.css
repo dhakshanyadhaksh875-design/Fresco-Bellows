@@ -243,7 +243,7 @@ h3 {
   left: 18px;
   right: 18px;
   display: grid;
-  grid-template-columns: repeat(5, auto);
+  grid-template-columns: repeat(6, auto);
   justify-content: space-between;
   gap: 0.6rem 1rem;
   pointer-events: none;

@@ -30,6 +30,7 @@ if (canvas) {
   const scoreDisplay = document.querySelector('#game-score');
   const timeDisplay = document.querySelector('#game-time');
   const temperatureDisplay = document.querySelector('#game-temperature');
+  const plasterDisplay = document.querySelector('#game-plaster');
   const levelDisplay = document.querySelector('#game-level');
   const statusDisplay = document.querySelector('#game-status');
 
@@ -40,6 +41,7 @@ if (canvas) {
   let temperature = 18;
   let forgeTargetTemperature = 18;
   let hearthTemperatures = [18, 18, 18];
+  let limePlasterDryness = 0;
   let level = 1;
   let pieces = [];
   let lastTime = 0;
@@ -70,12 +72,12 @@ if (canvas) {
       statePanel.hidden = false;
       gameKicker.textContent = 'Dome Restoration';
       gameTitle.textContent = 'The scaffold awaits.';
-      gameMessage.textContent = 'Guide the cart to catch eight fresco tiles before the dome workshop closes.';
+      gameMessage.textContent = 'Catch eight fresco tiles, then keep the hearth hot until the lime plaster dries.';
       gameButton.textContent = 'Begin restoration';
     } else if (nextState === 'playing') {
       statePanel.hidden = true;
     } else if (nextState === 'win') {
-      showResult('Restoration complete!', 'All eight fresco tiles are safely restored.', 'Restore again');
+      showResult('Restoration complete!', 'All eight fresco tiles are restored and the lime plaster is dry.', 'Restore again');
     } else if (nextState === 'lose') {
       showResult('Workshop closed', `You restored ${score} of 8 fresco tiles.`, 'Try again');
     }
@@ -108,8 +110,10 @@ if (canvas) {
     temperature = 18;
     forgeTargetTemperature = 18;
     hearthTemperatures = [18, 18, 18];
+    limePlasterDryness = 0;
     level = 1;
     temperatureDisplay.textContent = '18°C';
+    plasterDisplay.textContent = '0%';
     levelDisplay.textContent = '1';
     setState('playing');
 
@@ -186,6 +190,17 @@ if (canvas) {
     return activeHearthCount;
   }
 
+  function updateLimePlaster(delta) {
+    if (score < 8 || limePlasterDryness >= 100) return;
+
+    const dryingHeat = Math.max(0, Math.min(1, (temperature - 45) / 935));
+    const dryingRate = 0.8 + dryingHeat * 6.7;
+    limePlasterDryness = Math.min(100, limePlasterDryness + dryingRate * delta);
+    plasterDisplay.textContent = `${Math.round(limePlasterDryness)}%`;
+
+    if (limePlasterDryness >= 100) finishGame('win');
+  }
+
   function update(delta) {
     const height = canvas.getBoundingClientRect().height;
     const width = canvas.getBoundingClientRect().width;
@@ -198,6 +213,7 @@ if (canvas) {
 
     if (gameState === 'playing') {
       calculateForgeTemperature(delta);
+      updateLimePlaster(delta);
     }
 
     pieces.forEach((piece) => {
@@ -252,7 +268,6 @@ if (canvas) {
         scoreDisplay.textContent = String(score);
         level = Math.min(4, 1 + Math.floor(score / 2));
         levelDisplay.textContent = String(level);
-        if (score >= 8) finishGame('win');
         targetCompression = Math.min(1, targetCompression + 0.16);
         airflowPhase += 0.35;
       }
@@ -290,6 +305,8 @@ if (canvas) {
     context.quadraticCurveTo(width * 0.5, domeTop, domeLeft + domeWidth - 8, height * 0.46);
     context.closePath();
     context.fill();
+
+    drawLimePlaster(width, height, domeLeft, domeTop, domeWidth);
 
     context.strokeStyle = '#9a8051';
     context.lineWidth = 2;
@@ -402,6 +419,41 @@ if (canvas) {
       }
       context.restore();
     });
+  }
+
+  function drawLimePlaster(width, height, domeLeft, domeTop, domeWidth) {
+    if (score < 8) return;
+
+    const progress = limePlasterDryness / 100;
+    const wet = [255, 253, 247];
+    const dry = [232, 217, 159];
+    const color = wet.map((channel, index) => Math.round(channel + (dry[index] - channel) * progress));
+
+    context.save();
+    context.globalAlpha = 0.72 + progress * 0.28;
+    context.fillStyle = `rgb(${color.join(',')})`;
+    context.beginPath();
+    context.moveTo(domeLeft + 8, height * 0.46);
+    context.quadraticCurveTo(width * 0.5, domeTop, domeLeft + domeWidth - 8, height * 0.46);
+    context.closePath();
+    context.fill();
+
+    if (progress > 0.35) {
+      context.globalAlpha = (progress - 0.35) * 0.8;
+      context.strokeStyle = '#75694f';
+      context.lineWidth = 1.2;
+      for (let index = 0; index < 5; index += 1) {
+        const startX = domeLeft + domeWidth * (0.18 + index * 0.14);
+        const startY = domeTop + 34 + (index % 2) * 18;
+        context.beginPath();
+        context.moveTo(startX, startY);
+        context.lineTo(startX + 7, startY + 15);
+        context.lineTo(startX - 4, startY + 27);
+        context.stroke();
+      }
+    }
+
+    context.restore();
   }
 
   function drawBellowsNetwork(width, height, time = performance.now()) {
