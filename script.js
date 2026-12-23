@@ -38,6 +38,7 @@ if (canvas) {
   let score = 0;
   let timeLeft = 30;
   let temperature = 18;
+  let forgeTargetTemperature = 18;
   let level = 1;
   let pieces = [];
   let lastTime = 0;
@@ -104,6 +105,7 @@ if (canvas) {
     scoreDisplay.textContent = '0';
     timeDisplay.textContent = '30';
     temperature = 18;
+    forgeTargetTemperature = 18;
     level = 1;
     temperatureDisplay.textContent = '18°C';
     levelDisplay.textContent = '1';
@@ -113,9 +115,6 @@ if (canvas) {
     timerId = window.setInterval(() => {
       timeLeft -= 1;
       timeDisplay.textContent = String(timeLeft);
-      const activeHearths = [2, 4, 6].filter((threshold) => score >= threshold).length;
-      temperature = Math.round(Math.min(26, 18 + (30 - timeLeft) + activeHearths * 1.25));
-      temperatureDisplay.textContent = `${temperature}°C`;
       if (timeLeft <= 0) finishGame('lose');
     }, 1000);
 
@@ -147,6 +146,31 @@ if (canvas) {
     });
   }
 
+  function calculateForgeTemperature(delta) {
+    const hearthTargets = [360, 680, 960];
+    const activeHeats = hearthTargets.map((heat, index) => {
+      const threshold = [2, 4, 6][index];
+      return score >= threshold ? heat : 0;
+    });
+
+    const activeHearthCount = activeHeats.filter((heat) => heat > 0).length;
+    const combinedHearthHeat = activeHeats.reduce((total, heat) => total + heat, 0);
+    const compressionBoost = activeHearthCount > 0 ? compression * 180 : 0;
+    const levelHeat = level * 12;
+
+    forgeTargetTemperature = 18 + combinedHearthHeat * (0.24 + compression * 0.42) + compressionBoost + levelHeat;
+    forgeTargetTemperature = Math.min(980, forgeTargetTemperature);
+
+    const coolingRate = activeHearthCount === 0 ? 1.8 : 0.32;
+    const responseRate = activeHearthCount === 0 ? coolingRate : 0.48 + compression * 0.3;
+    temperature += (forgeTargetTemperature - temperature) * Math.min(1, delta * responseRate);
+
+    temperature = Math.round(temperature);
+    temperatureDisplay.textContent = `${temperature}°C`;
+
+    return activeHearthCount;
+  }
+
   function update(delta) {
     const height = canvas.getBoundingClientRect().height;
     const width = canvas.getBoundingClientRect().width;
@@ -156,6 +180,10 @@ if (canvas) {
     targetCompression *= Math.max(0, 1 - delta * 0.42);
     airflowPhase += delta * (1.8 + level * 0.35);
     const airflow = compression * Math.sin(airflowPhase) * 18;
+
+    if (gameState === 'playing') {
+      calculateForgeTemperature(delta);
+    }
 
     pieces.forEach((piece) => {
       piece.vy += 22 * delta;
@@ -616,7 +644,7 @@ if (canvas) {
       if (gameState === 'menu' || gameState === 'lose') {
         state = 'dormant';
       } else if (charge >= 1) {
-        state = temperature >= 25 && level >= 4 ? 'overload' : 'charged';
+        state = temperature >= 720 && level >= 4 ? 'overload' : 'charged';
       } else if (charge > 0) {
         state = 'charging';
       }
