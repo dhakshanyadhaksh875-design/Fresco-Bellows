@@ -332,7 +332,12 @@ h3 {
   transform: translateX(-50%);
 }
 
-.game-controls button { min-width: 74px; }
+.game-controls button {
+  min-width: 65px;
+  font-size: 0.68rem;
+}
+
+.game-controls button[hidden] { display: none; }
 
 .game-state {
   position: absolute;

@@ -43,6 +43,7 @@ if (canvas) {
   const moveLeftButton = document.querySelector('#game-left');
   const bellowsButton = document.querySelector('#game-bellows');
   const moveRightButton = document.querySelector('#game-right');
+  const repositionButton = document.querySelector('#game-reposition');
   const levelDisplay = document.querySelector('#game-level');
   const statusDisplay = document.querySelector('#game-status');
 
@@ -65,12 +66,19 @@ if (canvas) {
   let targetCompression = 0;
   let airflowPhase = 0;
   let guideStep = 0;
+  let repositionTargetX = null;
 
   const guideSteps = [
     'Move the cart with the left and right arrows, or use the on-screen controls.',
     'Catch fresco tiles in the cart. Each tile charges the next rail and hearth.',
     'Press Bellows or Space to raise pressure and heat the active hearth.',
     'After eight tiles, keep the forge above 45°C until the plaster reaches 100%.'
+  ];
+  const advancedGuideSteps = [
+    'Use Reposition or R to move the cart to the next node on the zig-zag route.',
+    'Catch tiles in sequence. The advanced route charges B1 through B5 one node at a time.',
+    'Press Bellows or Space to raise pressure and heat the active hearth.',
+    'After eight tiles, keep the forge above 45°C while the plaster dries rapidly.'
   ];
 
   function resizeCanvas() {
@@ -166,6 +174,8 @@ if (canvas) {
     temperatureDisplay.textContent = '18°C';
     plasterDisplay.textContent = '0%';
     levelDisplay.textContent = String(level);
+    repositionButton.hidden = level !== 2;
+    repositionTargetX = null;
     guideStep = 0;
     guidePanel.hidden = true;
     guideToggle.setAttribute('aria-expanded', 'false');
@@ -259,7 +269,7 @@ if (canvas) {
     if (score < 8 || limePlasterDryness >= 100) return;
 
     const dryingHeat = Math.max(0, Math.min(1, (temperature - 45) / 935));
-    const dryingRate = 0.8 + dryingHeat * 6.7;
+    const dryingRate = (0.8 + dryingHeat * 6.7) * (level === 2 ? 2.5 : 1);
     limePlasterDryness = Math.min(100, limePlasterDryness + dryingRate * delta);
     plasterDisplay.textContent = `${Math.round(limePlasterDryness)}%`;
 
@@ -307,10 +317,11 @@ if (canvas) {
   }
 
   function updateInstructionStep() {
-    guideStepText.textContent = guideSteps[guideStep];
-    guideStepCounter.textContent = `${guideStep + 1} / ${guideSteps.length}`;
+    const steps = level === 2 ? advancedGuideSteps : guideSteps;
+    guideStepText.textContent = steps[guideStep];
+    guideStepCounter.textContent = `${guideStep + 1} / ${steps.length}`;
     guidePrevious.disabled = guideStep === 0;
-    guideNext.disabled = guideStep === guideSteps.length - 1;
+    guideNext.disabled = guideStep === steps.length - 1;
   }
 
   function applyBellowsPressure() {
@@ -347,6 +358,14 @@ if (canvas) {
     targetCompression *= Math.max(0, 1 - delta * 0.42);
     airflowPhase += delta * (1.8 + level * 0.35);
     const airflow = compression * Math.sin(airflowPhase) * 18;
+
+    if (repositionTargetX !== null) {
+      basket.x += (repositionTargetX - basket.x) * Math.min(1, delta * 6);
+      if (Math.abs(repositionTargetX - basket.x) < 0.5) {
+        basket.x = repositionTargetX;
+        repositionTargetX = null;
+      }
+    }
 
     if (gameState === 'playing') {
       calculateForgeTemperature(delta);
@@ -948,6 +967,7 @@ if (canvas) {
   }
 
   function moveBasket(clientX) {
+    repositionTargetX = null;
     const bounds = canvas.getBoundingClientRect();
     basket.x = clientX - bounds.left - basket.width / 2;
     basket.x = Math.max(0, Math.min(bounds.width - basket.width, basket.x));
@@ -955,8 +975,17 @@ if (canvas) {
 
   function moveBasketBy(distance) {
     if (gameState !== 'playing') return;
+    repositionTargetX = null;
     const width = canvas.getBoundingClientRect().width;
     basket.x = Math.max(0, Math.min(width - basket.width, basket.x + distance));
+  }
+
+  function repositionBasket() {
+    if (gameState !== 'playing' || level !== 2) return;
+    const bounds = canvas.getBoundingClientRect();
+    const nodes = getNodeModels(bounds.width, bounds.height);
+    const targetNode = nodes[Math.min(nodes.length - 1, score + 1)];
+    repositionTargetX = Math.max(0, Math.min(bounds.width - basket.width, targetNode.x - basket.width / 2));
   }
 
   canvas.addEventListener('pointermove', (event) => {
@@ -976,6 +1005,7 @@ if (canvas) {
 
     if (event.key === 'ArrowLeft') moveBasketBy(-24);
     if (event.key === 'ArrowRight') moveBasketBy(24);
+    if (event.key.toLowerCase() === 'r') repositionBasket();
     if (event.key === ' ' && !event.target.closest('button')) {
       event.preventDefault();
       applyBellowsPressure();
@@ -1001,6 +1031,7 @@ if (canvas) {
   moveLeftButton.addEventListener('click', () => moveBasketBy(-24));
   moveRightButton.addEventListener('click', () => moveBasketBy(24));
   bellowsButton.addEventListener('click', applyBellowsPressure);
+  repositionButton.addEventListener('click', repositionBasket);
 
   gameButton.addEventListener('click', () => {
     if (gameState === 'menu' || gameState === 'win' || gameState === 'lose' || gameState === 'levelComplete') {
